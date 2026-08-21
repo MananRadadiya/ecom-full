@@ -1,0 +1,187 @@
+# ─────────────────────────────────────────────────────────
+# GroceryHub — CI Pipeline (GitHub Actions)
+# ─────────────────────────────────────────────────────────
+# Runs on push to main/develop and on PRs to main.
+# Steps: lint → test → build → docker verify
+
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  # ─── Lint ──────────────────────────────────────────────
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        project: [backend, frontend, admin]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ${{ matrix.project }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ matrix.project }}
+        run: npm ci
+
+      - name: Run linter
+        working-directory: ${{ matrix.project }}
+        run: npm run lint
+        continue-on-error: false
+
+  # ─── Test ──────────────────────────────────────────────
+  test:
+    name: Backend Tests
+    runs-on: ubuntu-latest
+    needs: lint
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: test_db
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=3
+    env:
+      NODE_ENV: test
+      JWT_ACCESS_SECRET: ci_test_access_secret_1234567890
+      JWT_REFRESH_SECRET: ci_test_refresh_secret_1234567890
+      DB_USER: test
+      DB_NAME: test_db
+      DB_HOST: localhost
+      DB_PORT: 3306
+      DB_PASSWORD: ''
+      COOKIE_SECURE: 'false'
+      CORS_ORIGINS: 'http://localhost:3000'
+      FRONTEND_URL: 'http://localhost:3000'
+      ADMIN_URL: 'http://localhost:5173'
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Run migrations
+        working-directory: backend
+        run: node src/scripts/migrate.js
+
+      - name: Run tests
+        working-directory: backend
+        run: npm test -- --forceExit --detectOpenHandles
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: backend/coverage/
+          retention-days: 7
+
+  # ─── Build Frontend ────────────────────────────────────
+  build-frontend:
+    name: Build Frontend
+    runs-on: ubuntu-latest
+    needs: lint
+    env:
+      NEXT_PUBLIC_API_URL: http://localhost:5000/api/v1
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_USE_MOCK: 'false'
+      NEXT_PUBLIC_RAZORPAY_KEY_ID: rzp_test_placeholder
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build
+        working-directory: frontend
+        run: npm run build
+
+  # ─── Build Admin ───────────────────────────────────────
+  build-admin:
+    name: Build Admin
+    runs-on: ubuntu-latest
+    needs: lint
+    env:
+      VITE_API_URL: http://localhost:5000/api/v1
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: admin/package-lock.json
+
+      - name: Install dependencies
+        working-directory: admin
+        run: npm ci
+
+      - name: Build
+        working-directory: admin
+        run: npm run build
+
+  # ─── Docker Build Verification ─────────────────────────
+  docker:
+    name: Docker Build Verify
+    runs-on: ubuntu-latest
+    needs: [test, build-frontend, build-admin]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Backend Image
+        run: docker build -t groceryhub-backend:ci ./backend
+
+      - name: Build Frontend Image
+        run: |
+          docker build \
+            --build-arg NEXT_PUBLIC_API_URL=http://localhost:5000/api/v1 \
+            --build-arg NEXT_PUBLIC_APP_URL=http://localhost:3000 \
+            --build-arg NEXT_PUBLIC_RAZORPAY_KEY_ID=rzp_test_placeholder \
+            -t groceryhub-frontend:ci ./frontend
+
+      - name: Build Admin Image
+        run: |
+          docker build \
+            --build-arg VITE_API_URL=http://localhost:5000/api/v1 \
+            -t groceryhub-admin:ci ./admin
+
+  # ─── Deploy ────────────────────────────────────────────
+  deploy:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: docker
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    steps:
+      - name: Deployment Placeholder
+        run: echo "Deployment stage triggered! Configure SSH, AWS ECS, or your cloud provider here."

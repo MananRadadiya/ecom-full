@@ -1,0 +1,507 @@
+/* src/app/globals.css
+   GroceryHub design system — warm paper, near-black ink, one clay accent.
+   Fonts: Manrope — single premium sans-serif system.
+   Spacing: strict 8pt grid.
+*/
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+@import '../styles/component-overrides.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --font-display: 'Manrope';
+    --font-sans: 'Manrope';
+
+    /* Neutrals — matte ivory, nearly neutral with a whisper of warmth */
+    --paper: oklch(0.968 0.004 80);
+    --surface-2: oklch(0.952 0.005 78);
+    --surface-3: oklch(0.932 0.006 76);
+    --ink: oklch(0.235 0.012 55);
+    --ink-2: oklch(0.445 0.012 55);
+    --muted: oklch(0.605 0.010 55);
+    --line: oklch(0.895 0.005 78);
+    --line-strong: oklch(0.835 0.007 76);
+
+    /* Single accent — clay/terracotta, NOT green */
+    --accent: oklch(0.585 0.146 42);
+    --accent-hover: oklch(0.520 0.150 40);
+    --accent-wash: oklch(0.950 0.016 45);
+
+    /* ═══ Surface elevation system ═══
+       Muted ivory layered backgrounds — premium and restful.
+       Low chroma keeps it neutral; lightness shifts create depth.
+       Scrolling through sections should feel like turning pages of a luxury magazine. */
+    --bg-page: oklch(0.968 0.004 80);       /* Primary page — same as paper */
+    --bg-section-a: oklch(0.960 0.005 78);  /* Subtle shift */
+    --bg-section-b: oklch(0.925 0.008 75);  /* Elegant deeper depth band */
+    --bg-section-c: oklch(0.944 0.007 74);  /* Warm stone */
+    --bg-feature: oklch(0.936 0.008 72);    /* Feature band */
+    --bg-surface: oklch(0.976 0.003 82);    /* Cards — slightly brighter than page */
+    --bg-dark: oklch(0.215 0.015 50);       /* Premium dark section */
+    --bg-dark-mid: oklch(0.275 0.013 52);   /* Dark inner surface */
+    --bg-newsletter: oklch(0.250 0.020 42); /* Rich warm brown newsletter */
+
+    /* Subtle section divider */
+    --section-rule: oklch(0.900 0.006 76 / 0.6);
+
+    --header-h: 56px;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-premium: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @media (min-width: 640px) {
+    :root {
+      --header-h: 64px;
+    }
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    @apply bg-paper text-ink antialiased;
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-size: 1rem;
+    line-height: 1.55;
+    min-height: 100vh;
+    font-optical-sizing: auto;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display), system-ui, sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.08;
+  }
+
+  /* ── Clean modern numerals ──
+     Force all tabular/numeric contexts to use the sans font
+     so prices, quantities, and totals always look crisp. */
+  .tabular-nums {
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  img,
+  video {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+
+  button {
+    cursor: pointer;
+    font-family: inherit;
+    background: none;
+    border: none;
+    color: inherit;
+  }
+
+  input,
+  textarea,
+  select {
+    font-family: inherit;
+  }
+
+  select {
+    appearance: auto;
+    -webkit-appearance: auto;
+    -moz-appearance: auto;
+    font-size: max(16px, 1em);
+  }
+
+  ::selection {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
+@layer components {
+
+  /* ── Layout ── */
+  .container {
+    @apply max-w-wrap mx-auto px-4 sm:px-6;
+  }
+
+  .eyebrow {
+    @apply text-eyebrow font-semibold uppercase text-accent tracking-wider;
+    font-family: var(--font-sans);
+  }
+
+  .eyebrow-muted {
+    @apply text-eyebrow font-semibold uppercase text-muted tracking-wider;
+    font-family: var(--font-sans);
+  }
+
+  /* ── Buttons — square-ish, never pills ── */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 h-11 px-6 rounded-sm text-sm font-semibold tracking-tight transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed;
+    transition-timing-function: var(--ease);
+    -webkit-tap-highlight-color: transparent;
+    min-height: 44px;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .btn-primary {
+    @apply bg-ink text-paper;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent);
+  }
+
+  .btn-primary:active:not(:disabled) {
+    background: var(--accent-hover);
+  }
+
+  .btn-ghost {
+    @apply border border-line-strong text-ink;
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    border-color: var(--ink);
+  }
+
+  .btn-sm {
+    @apply h-9 px-4 text-[0.8125rem];
+    min-height: 44px;
+  }
+
+  .link-underline {
+    @apply inline-flex items-center gap-1.5 text-sm font-semibold text-ink pb-0.5 border-b border-ink;
+  }
+
+  /* ── Inputs ── */
+  .field {
+    @apply w-full h-12 px-4 rounded-sm border border-line bg-paper text-ink text-sm placeholder:text-muted outline-none transition-colors duration-150 focus:border-ink;
+    min-height: 44px;
+  }
+
+  .field-lg {
+    @apply h-14 text-base;
+  }
+
+  /* ── Product card — fixed-height system ── */
+  .pcard {
+    @apply flex flex-col relative rounded-md overflow-hidden;
+    background: var(--paper);
+    box-shadow: 0 0 0 1px var(--line);
+    transition: transform 0.3s var(--ease), box-shadow 0.3s var(--ease);
+    -webkit-tap-highlight-color: transparent;
+
+  }
+
+  .pcard:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 0 1px var(--line-strong), 0 8px 32px -12px oklch(0.2 0.02 60 / 0.15);
+    transition: all;
+  }
+
+  .pcard-img {
+    @apply relative bg-surface-2 overflow-hidden;
+    aspect-ratio: 1 / 1;
+  }
+
+  .pcard-img img {
+    @apply w-full h-full object-cover;
+    transition: transform 0.5s var(--ease);
+  }
+
+  .pcard:hover .pcard-img img {
+    transform: scale(1.03);
+  }
+
+  .pcard-body {
+    @apply flex flex-col flex-1;
+    padding: 10px 12px 12px;
+  }
+
+  .pcard-actions {
+    @apply mt-auto;
+    padding-top: 8px;
+  }
+
+  /* ── Badges — unified design system ── */
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-sm font-semibold;
+    font-family: var(--font-sans);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    line-height: 1.4;
+  }
+
+  .badge-neutral {
+    @apply bg-surface-2 text-ink-2;
+  }
+
+  .badge-accent {
+    @apply bg-accent-wash text-accent;
+  }
+
+  .badge-ink {
+    @apply bg-ink text-paper;
+  }
+
+  .badge-outline {
+    @apply border border-line-strong text-ink-2;
+  }
+
+  /* ── Flags (on images) — monochrome, never wrap ── */
+  .flag {
+    @apply absolute rounded-sm font-semibold;
+    font-family: var(--font-sans);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    line-height: 1;
+    white-space: nowrap;
+    top: 8px;
+    left: 8px;
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .flag-sale {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  /* ── Price ── */
+  .price {
+    @apply flex items-baseline gap-2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .price-now {
+    @apply text-base font-bold tracking-tight;
+    font-family: var(--font-sans);
+  }
+
+  .price-was {
+    @apply text-meta text-muted line-through;
+  }
+
+  /* ── Stepper — compact add → morphs into stepper ── */
+  .add-btn {
+    @apply w-10 h-10 rounded-sm border border-ink grid place-items-center transition-colors duration-150;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .add-btn:hover {
+    @apply bg-ink text-paper;
+  }
+
+  .stepper {
+    @apply inline-flex items-center border border-ink rounded-sm h-12 overflow-hidden;
+  }
+
+  .stepper button {
+    @apply w-11 h-full grid place-items-center transition-colors;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .stepper button:hover {
+    @apply bg-surface-2;
+  }
+
+  .stepper button:active {
+    @apply bg-surface-3;
+  }
+
+  .stepper .q {
+    @apply min-w-[32px] text-center text-sm font-bold;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── Section heading ── */
+  .section {
+    @apply py-16 sm:py-20 lg:py-24;
+  }
+
+  .sec-title {
+    font-size: clamp(1.8rem, 3.2vw, 2.8rem);
+  }
+
+  /* ── Section layering — each section gets its own atmosphere ── */
+  .section-page {
+    background: var(--bg-page);
+  }
+
+  .section-sand {
+    background: var(--bg-section-a);
+  }
+
+  .section-cream {
+    background: var(--bg-section-b);
+  }
+
+  .section-stone {
+    background: var(--bg-section-c);
+  }
+
+  .section-feature {
+    background: var(--bg-feature);
+  }
+
+  .section-dark {
+    background: var(--bg-dark);
+    color: var(--paper);
+  }
+
+  .section-newsletter {
+    background: var(--bg-newsletter);
+    color: var(--paper);
+  }
+
+  /* Elevated surfaces — cards, toolbars, sidebars */
+  .surface-elevated {
+    background: var(--bg-surface);
+    border: 1px solid var(--line);
+  }
+
+  .sec-sub {
+    @apply text-ink-2 text-base mt-2 max-w-[52ch];
+  }
+
+  /* ── Spinner ── */
+  .spinner {
+    @apply inline-block rounded-full border-2 border-line border-t-ink animate-spin;
+  }
+
+  /* ── Empty state ── */
+  .empty {
+    @apply flex flex-col items-center justify-center py-20 text-center gap-4;
+  }
+
+  .empty h3 {
+    @apply text-2xl;
+  }
+
+  .empty p {
+    @apply text-ink-2 text-sm max-w-sm leading-relaxed;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .touch-target {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.banner-image {
+  @apply w-full h-full object-cover;
+}
+
+.banner-image {
+  @apply transition-transform duration-500;
+  transition: filter 0.5s var(--ease), transform 0.5s var(--ease);
+}
+
+.banner-image:hover {
+  transform: scale(1.05);
+
+}
+/* -- Image Editor slider -- */
+.img-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  outline: none;
+  cursor: pointer;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--p, 50%),
+    var(--line) var(--p, 50%)
+  );
+}
+.img-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.18);
+  cursor: grab;
+  transition: transform 0.1s;
+}
+.img-slider::-webkit-slider-thumb:active { cursor: grabbing; transform: scale(1.2); }
+.img-slider::-moz-range-thumb {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.18);
+  cursor: grab;
+}

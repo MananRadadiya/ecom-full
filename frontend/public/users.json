@@ -1,0 +1,44 @@
+{
+  "data": [
+    {
+      "id": "u1",
+      "name": "Alice Smith",
+      "email": "alice@example.com",
+      "password": "password123",
+      "role": "user",
+      "mobile": "9876543210"
+    },
+    {
+      "id": "u2",
+      "name": "Bob Johnson",
+      "email": "bob@example.com",
+      "password": "password123",
+      "role": "user",
+      "mobile": "9876543211"
+    },
+    {
+      "id": "u3",
+      "name": "Charlie Brown",
+      "email": "charlie@example.com",
+      "password": "password123",
+      "role": "user",
+      "mobile": "9876543212"
+    },
+    {
+      "id": "u4",
+      "name": "Diana Prince",
+      "email": "diana@example.com",
+      "password": "password123",
+      "role": "admin",
+      "mobile": "9876543213"
+    },
+    {
+      "id": "u5",
+      "name": "Evan Wright",
+      "email": "evan@example.com",
+      "password": "password123",
+      "role": "user",
+      "mobile": "9876543214"
+    }
+  ]
+}
