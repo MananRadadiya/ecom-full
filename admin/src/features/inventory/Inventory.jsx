@@ -313,11 +313,11 @@ export default function Inventory() {
             </div>
             <div className="w-full sm:w-auto">
               <label className="block form-label mb-1">From</label>
-              <DatePicker value={from} onChange={(e) => setFrom(e.target.value)} className="w-full sm:w-36" />
+              <DatePicker value={from} onChange={(e) => setFrom(e.target.value)} className="w-full sm:w-40" />
             </div>
             <div className="w-full sm:w-auto">
               <label className="block form-label mb-1">To</label>
-              <DatePicker value={to} onChange={(e) => setTo(e.target.value)} className="w-full sm:w-36" />
+              <DatePicker value={to} onChange={(e) => setTo(e.target.value)} className="w-full sm:w-40" />
             </div>
             <button onClick={() => { setPage(1); loadLogs(); }} className="btn btn-secondary w-full sm:w-auto h-[42px] mt-auto">Apply</button>
           </div>

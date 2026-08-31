@@ -21,6 +21,8 @@ class SettingsModel {
       minOrderAmount: Number(row.min_order_amount),
       estimatedDeliveryTime: row.estimated_delivery_time,
       isServiceabilityEnabled: !!row.is_serviceability_enabled,
+      monthlyRevenueGoal: Number(row.monthly_revenue_goal),
+      aovTarget: Number(row.aov_target),
       invoice: {
         gstNumber: row.invoice_gst_number,
         invoicePrefix: row.invoice_prefix,
@@ -75,6 +77,8 @@ class SettingsModel {
       minOrderAmount: 'min_order_amount',
       estimatedDeliveryTime: 'estimated_delivery_time',
       isServiceabilityEnabled: 'is_serviceability_enabled',
+      monthlyRevenueGoal: 'monthly_revenue_goal',
+      aovTarget: 'aov_target',
     };
     for (const [key, col] of Object.entries(flatMap)) {
       if (data[key] !== undefined) { fields.push(`${col} = ?`); values.push(data[key]); }

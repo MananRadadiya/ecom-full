@@ -71,8 +71,9 @@ const errorHandler = (err, req, res, next) => {
   };
 
   // Log error in development
+  const logger = require('../utils/logger');
   if (env.NODE_ENV === 'development') {
-    console.error('❌ Error:', {
+    logger.error('❌ Error:', {
       message: err.message,
       statusCode: error.statusCode,
       url: req.originalUrl,
@@ -83,7 +84,7 @@ const errorHandler = (err, req, res, next) => {
   } else {
     // In production, log only server errors
     if (error.statusCode >= 500) {
-      console.error('❌ Server Error:', err.message, req.originalUrl);
+      logger.error(`❌ Server Error: ${err.message} at ${req.originalUrl}`, err);
     }
   }
 

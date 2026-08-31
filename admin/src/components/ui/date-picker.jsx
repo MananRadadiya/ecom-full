@@ -32,6 +32,7 @@ export function DatePicker({ value, defaultValue, onChange, className, name, req
         required={required}
         disabled={disabled}
         clearable
+        valueFormat="MMM D, YYYY"
         leftSection={<CalendarIcon size={16} style={{ color: 'var(--muted)' }} />}
         styles={{
           input: {

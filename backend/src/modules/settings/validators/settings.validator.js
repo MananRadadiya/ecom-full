@@ -13,6 +13,8 @@ const updateSettingsSchema = z.object({
   deliveryCharge: z.coerce.number().min(0).optional(),
   freeDeliveryThreshold: z.coerce.number().min(0).optional(),
   minOrderAmount: z.coerce.number().min(0).optional(),
+  monthlyRevenueGoal: z.coerce.number().min(0).max(1000000000, 'Value is too large').optional(),
+  aovTarget: z.coerce.number().min(0).max(1000000000, 'Value is too large').optional(),
   estimatedDeliveryTime: z.string().max(100).optional(),
   isServiceabilityEnabled: z.boolean().optional(),
   serviceablePincodes: z.array(z.string()).optional(),

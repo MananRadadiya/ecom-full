@@ -3,7 +3,7 @@ import { useConfirm } from '../../context/ConfirmContext';
 import apiClient from '../../lib/apiClient';
 import {
   Settings as SettingsIcon, Store, Truck, Receipt, Globe, Plus,
-  Pencil, Trash2, Clock, Check, X, Save, AlertTriangle,
+  Pencil, Trash2, Clock, Check, X, Save, AlertTriangle, Target,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -57,6 +57,8 @@ export default function Settings() {
       deliveryCharge: Number(fd.get('deliveryCharge')) || 0,
       freeDeliveryThreshold: Number(fd.get('freeDeliveryThreshold')) || 0,
       minOrderAmount: Number(fd.get('minOrderAmount')) || 0,
+      monthlyRevenueGoal: Number(fd.get('monthlyRevenueGoal')) || 100000,
+      aovTarget: Number(fd.get('aovTarget')) || 1500,
       estimatedDeliveryTime: fd.get('estimatedDeliveryTime'),
       invoice: {
         gstNumber: fd.get('gstNumber'),
@@ -185,6 +187,28 @@ export default function Settings() {
                 <div>
                   <label className="form-label mb-1 block">Timezone</label>
                   <input name="timezone" defaultValue={site.timezone || 'Asia/Kolkata'} className="form-input" />
+                </div>
+              </div>
+            </div>
+
+            <div className="card space-y-5">
+              <div className="flex items-center gap-3 mb-1">
+                <div className="w-9 h-9 rounded-lg bg-surface-2 grid place-items-center">
+                  <Target size={16} className="text-muted" />
+                </div>
+                <div>
+                  <h2 className="text-base font-semibold text-ink">Business Goals (KPI)</h2>
+                  <p className="text-xs text-muted">Targets for dashboard metrics</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="form-label mb-1 block">Monthly Revenue Goal (₹)</label>
+                  <input type="number" name="monthlyRevenueGoal" max="1000000000" defaultValue={s.monthlyRevenueGoal || 100000} className="form-input" />
+                </div>
+                <div>
+                  <label className="form-label mb-1 block">Target AOV (₹)</label>
+                  <input type="number" name="aovTarget" max="1000000000" defaultValue={s.aovTarget || 1500} className="form-input" />
                 </div>
               </div>
             </div>

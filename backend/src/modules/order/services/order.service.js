@@ -520,6 +520,7 @@ class OrderService {
   // ─── Dashboard stats ────────────────────────────
   async getStats(params = {}) {
     const stats = await orderModel.getStats(params);
+    const settings = await settingsService.getSettings();
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -576,6 +577,8 @@ class OrderService {
         stock: p.stock,
         threshold: p.threshold,
       })),
+      monthlyGoal: settings.monthlyRevenueGoal,
+      avgOrderTarget: settings.aovTarget,
     };
   }
 }

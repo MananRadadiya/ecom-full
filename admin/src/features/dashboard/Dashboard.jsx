@@ -444,9 +444,9 @@ export default function Dashboard() {
         ))}
         <div className="w-px h-6 mx-1" style={{ background: 'var(--line)' }} />
         <div className="flex items-center gap-2">
-          <DatePicker value={from} onChange={(e) => { setFrom(e.target.value); setActivePreset(''); }} className="w-32" />
+          <DatePicker value={from} onChange={(e) => { setFrom(e.target.value); setActivePreset(''); }} className="w-40" />
           <span className="text-xs" style={{ color: 'var(--muted)' }}>to</span>
-          <DatePicker value={to} onChange={(e) => { setTo(e.target.value); setActivePreset(''); }} className="w-32" />
+          <DatePicker value={to} onChange={(e) => { setTo(e.target.value); setActivePreset(''); }} className="w-40" />
         </div>
       </div>
 
@@ -599,10 +599,9 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* \u2550\u2550\u2550 SECONDARY QUICK-STATS \u2550\u2550\u2550 */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+      {/* ═══ SECONDARY QUICK-STATS ═══ */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         {[
-          { label: 'Period Revenue', value: inr(weekRevenue), icon: TrendingUp, accent: 'bg-emerald-50', iconColor: 'text-emerald-600', sub: dateRangeLabel },
           { label: 'Period Orders', value: weekOrders, icon: Package, accent: 'bg-blue-50', iconColor: 'text-blue-600', sub: `${weekOrders} orders in range` },
           { label: 'Pending Orders', value: s.pendingOrders ?? 0, icon: Clock, accent: 'bg-amber-50', iconColor: 'text-amber-600', sub: 'Awaiting fulfilment' },
           { label: 'Low Stock Items', value: s.lowStockCount ?? 0, icon: AlertTriangle, accent: 'bg-red-50', iconColor: 'text-red-600', sub: 'Items below threshold' },

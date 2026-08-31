@@ -415,10 +415,6 @@ class OrderRepository {
       lastWeekRevenue: Number(lastWeekRow.revenue),
       lastWeekOrders: lastWeekRow.orders,
 
-      // Goals (sensible defaults)
-      monthlyGoal: 100000,
-      avgOrderTarget: 1500,
-
       recentOrders: recentRows.map(r => ({
         _id: r.id,
         orderId: r.order_id,

@@ -45,11 +45,17 @@ app.use(cookieParser());
 // ─── Compression ──────────────────────────────────────
 app.use(compression());
 
+const logger = require('./src/common/utils/logger');
+
 // ─── Logging ──────────────────────────────────────────
+const morganStream = {
+  write: (message) => logger.info(message.trim())
+};
+
 if (env.NODE_ENV === 'development') {
-  app.use(morgan('dev'));
+  app.use(morgan('dev', { stream: morganStream }));
 } else {
-  app.use(morgan('combined'));
+  app.use(morgan('combined', { stream: morganStream }));
 }
 
 // ─── Static Files (uploads) ──────────────────────────

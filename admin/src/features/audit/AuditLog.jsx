@@ -142,9 +142,9 @@ export default function AuditLog() {
           <div>
             <label className="form-label mb-1 block">Date Range</label>
             <div className="flex items-center gap-2">
-              <DatePicker value={from} onChange={(e) => setFrom(e.target.value)} className="w-36" />
+              <DatePicker value={from} onChange={(e) => setFrom(e.target.value)} className="w-40" />
               <span className="text-muted text-sm">to</span>
-              <DatePicker value={to} onChange={(e) => setTo(e.target.value)} className="w-36" />
+              <DatePicker value={to} onChange={(e) => setTo(e.target.value)} className="w-40" />
             </div>
           </div>
           <button onClick={() => { setPage(1); load(); }} className="btn btn-primary btn-sm">Apply</button>
