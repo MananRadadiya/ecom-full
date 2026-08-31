@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useConfirm } from '../../context/ConfirmContext';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Plus, Search, Pencil, Trash2, ShoppingBag, ChevronLeft, ChevronRight, Download, Upload, Filter, Star, Flame, Sparkles, LayoutGrid, List, Eye, AlertTriangle, AlertCircle } from 'lucide-react';
 import apiClient from '../../lib/apiClient';
 import toast from 'react-hot-toast';
@@ -9,6 +9,7 @@ import NoImage from '../../components/ui/NoImage';
 import Select from '../../components/ui/Select';
 import ImportPreviewModal from './ImportPreviewModal';
 import Pagination from '../../components/ui/Pagination';
+import Highlight from '../../components/ui/Highlight';
 
 const STATUS_TAGS = {
   isFeatured: { label: 'Featured', icon: Star, color: 'bg-amber-50 text-amber-600' },
@@ -24,7 +25,16 @@ export default function Products() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(15);
-  const [search, setSearch] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [search, setSearch] = useState(searchParams.get('search') || '');
+
+  useEffect(() => {
+    const s = searchParams.get('search');
+    if (s !== null && s !== search) {
+      setSearch(s);
+      setPage(1);
+    }
+  }, [searchParams]);
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
   const [catFilter, setCatFilter] = useState('');
@@ -76,7 +86,7 @@ export default function Products() {
 
   useEffect(() => { fetchProducts(); }, [page, limit, catFilter, brandFilter, statusFilter]);
 
-  const handleSearch = (e) => { e.preventDefault(); setPage(1); fetchProducts(); };
+  const handleSearch = (e) => { e.preventDefault(); setPage(1); setSearchParams(prev => { if (search) prev.set('search', search); else prev.delete('search'); return prev; }); fetchProducts(); };
 
   const handleDelete = async (id, name) => {
     if (!(await confirm({ title: 'Deactivate Product', message: `Deactivate "${name}"? It won't appear on the storefront.` }))) return;
@@ -296,9 +306,9 @@ export default function Products() {
                             {p.thumbnail ? <img src={p.thumbnail} alt="" className="w-full h-full object-cover" /> : <NoImage icon={ShoppingBag} iconSize={16} label="" className="w-full h-full" />}
                           </div>
                           <div className="min-w-0">
-                            <div className="font-medium truncate max-w-[200px]">{p.name}</div>
+                            <div className="font-medium truncate max-w-[200px]"><Highlight text={p.name} highlight={search} /></div>
                             <div className="flex items-center gap-2 mt-0.5">
-                              <span className="text-meta text-muted font-mono">{p.sku || '—'}</span>
+                              <span className="text-meta text-muted font-mono"><Highlight text={p.sku || '—'} highlight={search} /></span>
                               {p.barcode && <span className="text-[10px] text-muted/60">• {p.barcode}</span>}
                             </div>
                           </div>

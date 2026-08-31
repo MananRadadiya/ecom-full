@@ -244,7 +244,10 @@ class OrderRepository {
     if (status) { where += ' AND o.status = ?'; params.push(status); }
     if (paymentStatus) { where += ' AND o.payment_status = ?'; params.push(paymentStatus); }
     if (userId) { where += ' AND o.user_id = ?'; params.push(userId); }
-    if (search) { where += ' AND o.order_id LIKE ?'; params.push(`%${search}%`); }
+    if (search) { 
+      where += ' AND (o.order_id LIKE ? OR u.name LIKE ? OR u.email LIKE ?)'; 
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`); 
+    }
 
     const [rows] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
       `SELECT o.*, u.name AS user_name, u.email AS user_email, u.mobile AS user_mobile
@@ -256,7 +259,7 @@ class OrderRepository {
       [...params, limit, offset]
     );
     const [countResult] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
-      `SELECT COUNT(*) AS total FROM orders o WHERE ${where}`,
+      `SELECT COUNT(*) AS total FROM orders o LEFT JOIN users u ON o.user_id = u.id WHERE ${where}`,
       params
     );
 
@@ -313,7 +316,8 @@ class OrderRepository {
   }
 
   // ─── Dashboard stats ────────────────────────────
-  async getStats(conn = null) {
+  async getStats({ from, to } = {}, conn = null) {
+    const db = conn || pool;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -331,21 +335,34 @@ class OrderRepository {
     const validStatus = "status NOT IN ('cancelled','returned','refunded')";
     const validPayment = "payment_status NOT IN ('failed','refunded')";
 
-    // ── Current totals ──
-    const [[totalRow]] = await (typeof conn !== 'undefined' && conn ? conn : pool).query('SELECT COUNT(*) AS cnt FROM orders');
-    const [[todayRow]] = await (typeof conn !== 'undefined' && conn ? conn : pool).query('SELECT COUNT(*) AS cnt FROM orders WHERE created_at >= ?', [today]);
-    const [[revenueRow]] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+    // ── Date range filters ──
+    const hasRange = from && to;
+    const rangeStart = hasRange ? new Date(from) : null;
+    const rangeEnd = hasRange ? new Date(to) : null;
+    if (rangeEnd) rangeEnd.setHours(23, 59, 59, 999);
+
+    const rangeClause = hasRange ? 'AND created_at >= ? AND created_at <= ?' : '';
+    const rangeParams = hasRange ? [rangeStart, rangeEnd] : [];
+
+    // ── Current totals (respects date filter) ──
+    const [[totalRow]] = await db.query(
+      `SELECT COUNT(*) AS cnt FROM orders WHERE 1=1 ${rangeClause}`,
+      [...rangeParams]
+    );
+    const [[todayRow]] = await db.query('SELECT COUNT(*) AS cnt FROM orders WHERE created_at >= ?', [today]);
+    const [[revenueRow]] = await db.query(
       `SELECT COALESCE(SUM(total), 0) AS total,
               COALESCE(AVG(total), 0) AS avg_val
-       FROM orders WHERE ${validStatus} AND ${validPayment}`
+       FROM orders WHERE ${validStatus} AND ${validPayment} ${rangeClause}`,
+      [...rangeParams]
     );
-    const [[pendingRow]] = await (typeof conn !== 'undefined' && conn ? conn : pool).query("SELECT COUNT(*) AS cnt FROM orders WHERE status = 'pending'");
-    const [[deliveredTodayRow]] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+    const [[pendingRow]] = await db.query("SELECT COUNT(*) AS cnt FROM orders WHERE status = 'pending'");
+    const [[deliveredTodayRow]] = await db.query(
       "SELECT COUNT(*) AS cnt FROM orders WHERE status = 'delivered' AND created_at >= ?", [today]
     );
 
     // ── Comparison: last month revenue & AOV ──
-    const [[lastMonthRow]] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+    const [[lastMonthRow]] = await db.query(
       `SELECT COALESCE(SUM(total), 0) AS total,
               COALESCE(AVG(total), 0) AS avg_val
        FROM orders
@@ -355,19 +372,19 @@ class OrderRepository {
     );
 
     // ── Comparison: yesterday orders ──
-    const [[yesterdayRow]] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+    const [[yesterdayRow]] = await db.query(
       'SELECT COUNT(*) AS cnt FROM orders WHERE created_at >= ? AND created_at < ?',
       [yesterday, today]
     );
 
     // ── Comparison: yesterday pending ──
-    const [[yPendingRow]] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+    const [[yPendingRow]] = await db.query(
       "SELECT COUNT(*) AS cnt FROM orders WHERE status = 'pending' AND created_at < ?",
       [today]
     );
 
     // ── Comparison: last week revenue & orders ──
-    const [[lastWeekRow]] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+    const [[lastWeekRow]] = await db.query(
       `SELECT COALESCE(SUM(total), 0) AS revenue, COUNT(*) AS orders
        FROM orders
        WHERE ${validStatus} AND ${validPayment}
@@ -376,7 +393,7 @@ class OrderRepository {
     );
 
     // ── Recent orders ──
-    const [recentRows] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+    const [recentRows] = await db.query(
       `SELECT o.*, u.name AS user_name, u.email AS user_email
        FROM orders o LEFT JOIN users u ON o.user_id = u.id
        ORDER BY o.created_at DESC LIMIT 5`

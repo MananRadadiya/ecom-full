@@ -1,0 +1,224 @@
+# ─────────────────────────────────────────────────────────
+# GroceryHub — Grafana Alert Rules Provisioning
+# ─────────────────────────────────────────────────────────
+# Automatically loaded by Grafana on startup.
+# Alerts notify via the default contact point (configure in
+# Grafana UI → Alerting → Contact Points to add email/Slack).
+# ─────────────────────────────────────────────────────────
+
+apiVersion: 1
+
+groups:
+  - name: GroceryHub Production Alerts
+    folder: GroceryHub
+    interval: 1m
+    rules:
+
+      # ─── API Health ─────────────────────────────────────
+      - uid: groceryhub-api-down
+        title: "API Server Down"
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            model:
+              expr: up{job="groceryhub-backend"} == 0
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+                  query: { params: [A] }
+        for: 2m
+        annotations:
+          summary: "GroceryHub API is unreachable"
+          description: "The backend API has been down for more than 2 minutes. Check Docker health: docker ps"
+        labels:
+          severity: critical
+          team: backend
+
+      # ─── High Error Rate ────────────────────────────────
+      - uid: groceryhub-high-error-rate
+        title: "High API Error Rate (5xx)"
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            model:
+              expr: |
+                rate(http_requests_total{status=~"5.."}[5m]) /
+                rate(http_requests_total[5m]) > 0.05
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+                  query: { params: [A] }
+        for: 3m
+        annotations:
+          summary: "API 5xx error rate > 5%"
+          description: "More than 5% of requests are returning server errors. Check logs: docker logs groceryhub-backend --tail 100"
+        labels:
+          severity: critical
+          team: backend
+
+      # ─── Payment Failures ────────────────────────────────
+      - uid: groceryhub-payment-failures
+        title: "Elevated Payment Failure Rate"
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            model:
+              expr: |
+                rate(http_requests_total{route="/api/v1/orders/payment/verify",status=~"4.."}[10m]) > 0.1
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+                  query: { params: [A] }
+        for: 5m
+        annotations:
+          summary: "Payment verification failure rate elevated"
+          description: "More than 6 payment failures per minute in the last 10 minutes. Possible Razorpay issue or fraud attempt."
+        labels:
+          severity: warning
+          team: payments
+
+      # ─── Orders Stuck in cancellation_pending ───────────
+      - uid: groceryhub-stuck-cancellations
+        title: "Orders Stuck in cancellation_pending"
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            model:
+              # Custom metric — increment this counter in order.service.js when
+              # a refund gateway failure leaves an order in cancellation_pending.
+              expr: groceryhub_orders_cancellation_pending_total > 0
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+                  query: { params: [A] }
+        for: 0s
+        annotations:
+          summary: "{{ $value }} order(s) stuck in cancellation_pending"
+          description: "One or more orders are awaiting manual refund retry. Go to Admin → Orders and filter by status=cancellation_pending."
+        labels:
+          severity: warning
+          team: payments
+
+      # ─── High Memory Usage ──────────────────────────────
+      - uid: groceryhub-high-memory
+        title: "Backend High Memory Usage"
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            model:
+              expr: |
+                process_resident_memory_bytes{job="groceryhub-backend"} / (512 * 1024 * 1024) > 0.85
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+                  query: { params: [A] }
+        for: 5m
+        annotations:
+          summary: "Backend using > 85% of 512MB memory limit"
+          description: "Memory pressure detected. May cause OOM kills. Consider scaling up or investigating memory leaks."
+        labels:
+          severity: warning
+          team: backend
+
+      # ─── Database Connection Pool Exhaustion ────────────
+      - uid: groceryhub-db-pool
+        title: "Database Connection Pool Near Limit"
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            model:
+              expr: |
+                nodejs_active_handles_total{job="groceryhub-backend"} > 18
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+                  query: { params: [A] }
+        for: 3m
+        annotations:
+          summary: "DB connection pool near exhaustion (>18/20)"
+          description: "Connection pool is almost full. Queries may start queueing. Check for connection leaks."
+        labels:
+          severity: warning
+          team: backend
+
+      # ─── Slow Requests ───────────────────────────────────
+      - uid: groceryhub-slow-requests
+        title: "High API Latency (p95 > 2s)"
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            model:
+              expr: |
+                histogram_quantile(0.95, rate(http_request_duration_ms_bucket[5m])) > 2000
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+                  query: { params: [A] }
+        for: 5m
+        annotations:
+          summary: "API p95 latency > 2 seconds"
+          description: "95th percentile response time has exceeded 2s for 5 minutes. Check slow query log: docker exec groceryhub-mysql tail -50 /var/log/mysql/slow.log"
+        labels:
+          severity: warning
+          team: backend
+
+      # ─── Disk Space ─────────────────────────────────────
+      - uid: groceryhub-disk-space
+        title: "Low Disk Space"
+        condition: C
+        data:
+          - refId: A
+            datasourceUid: prometheus
+            model:
+              expr: |
+                (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) < 0.15
+              instant: true
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+                  query: { params: [A] }
+        for: 0s
+        annotations:
+          summary: "Less than 15% disk space remaining"
+          description: "Disk is running low. Clean up old Docker images (docker image prune -a) and old backups."
+        labels:
+          severity: critical
+          team: devops

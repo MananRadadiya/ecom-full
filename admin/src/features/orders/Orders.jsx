@@ -4,6 +4,7 @@ import { RotateCcw, ArrowRight, X, Truck, FileText, Eye, Package, Clock, CheckCi
 import apiClient from '../../lib/apiClient';
 import toast from 'react-hot-toast';
 import Pagination from '../../components/ui/Pagination';
+import Highlight from '../../components/ui/Highlight';
 import { useConfirm } from '../../context/ConfirmContext';
 const STATUS_OPTS = [
   { value: '', label: 'All', icon: null },
@@ -52,11 +53,19 @@ export default function Orders() {
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(15);
   const [statusFilter, setStatusFilter] = useState('');
-  const [search, setSearch] = useState('');
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [search, setSearch] = useState(searchParams.get('search') || '');
   const [deliveryPartners, setDeliveryPartners] = useState([]);
   const [pipeline, setPipeline] = useState({});
   const userId = searchParams.get('userId');
+
+  useEffect(() => {
+    const s = searchParams.get('search');
+    if (s !== null && s !== search) {
+      setSearch(s);
+      setPage(1);
+    }
+  }, [searchParams]);
 
   const fetchOrders = async () => {
     setLoading(true);
@@ -225,7 +234,7 @@ export default function Orders() {
         </div>
         
         {/* Search Bar */}
-        <form onSubmit={e => { e.preventDefault(); setPage(1); fetchOrders(); }} className="md:ml-auto w-full md:w-auto relative group">
+          <form onSubmit={e => { e.preventDefault(); setPage(1); setSearchParams(prev => { if (search) prev.set('search', search); else prev.delete('search'); return prev; }); fetchOrders(); }} className="md:ml-auto w-full md:w-auto relative group">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted group-focus-within:text-accent transition-colors" />
           <input 
             type="search" 
@@ -269,7 +278,7 @@ export default function Orders() {
                   <td className="text-sm font-semibold text-muted tnum bg-surface-2/30 text-center">{(page - 1) * limit + index + 1}</td>
                   <td>
                     <button onClick={() => openDetail(o)} className="text-left hover:text-accent transition-colors">
-                      <p className="text-sm font-mono font-semibold text-ink group-hover:text-accent">{o.orderId}</p>
+                      <p className="text-sm font-mono font-semibold text-ink group-hover:text-accent"><Highlight text={o.orderId} highlight={search} /></p>
                       <p className="text-xs text-muted">{new Date(o.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>
                     </button>
                   </td>
@@ -279,8 +288,8 @@ export default function Orders() {
                         {o.user?.name?.[0]?.toUpperCase() || '?'}
                       </div>
                       <div>
-                        <p className="text-sm text-ink">{o.user?.name || '—'}</p>
-                        <p className="text-xs text-muted">{o.user?.email || ''}</p>
+                        <p className="text-sm text-ink"><Highlight text={o.user?.name || '—'} highlight={search} /></p>
+                        <p className="text-xs text-muted"><Highlight text={o.user?.email || ''} highlight={search} /></p>
                       </div>
                     </div>
                   </td>

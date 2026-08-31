@@ -15,6 +15,7 @@ import { useWishlist } from '@/hooks/useWishlist';
 import { useSettings } from '@/context/SettingsContext';
 import { useSearchHistory, TRENDING } from '@/hooks/useSearchHistory';
 import BarcodeScanner from '../ui/BarcodeScanner';
+import FallbackImage from '../ui/FallbackImage';
 // Dynamic categories will be fetched inside the component
 import apiClient from '@/lib/apiClient';
 
@@ -238,7 +239,7 @@ export default function Header() {
                       <div className="mega-menu-grid">
                         {topCategories.map((cat) => (
                           <Link key={cat.slug} href={cat.href} className="mega-card">
-                            <img src={cat.image} alt={cat.name} className="mega-card-img" loading="lazy" />
+                            <FallbackImage src={cat.image} alt={cat.name} className="mega-card-img" fallbackText={cat.name} />
                             <div className="mega-card-overlay" />
                             <span className="mega-card-label">{cat.name}</span>
                           </Link>
@@ -353,7 +354,7 @@ export default function Header() {
                         return (
                           <Link key={cat.slug} href={cat.href} onClick={() => setMenuOpen(false)}
                             className={`py-2.5 text-sm touch-target flex items-center gap-3 ${isSubActive ? 'text-ink font-semibold' : 'text-ink-2 hover:text-ink'}`}>
-                            <img src={cat.image} alt="" className="mobile-cat-thumb" loading="lazy" />
+                            <FallbackImage src={cat.image} alt="" className="mobile-cat-thumb" fallbackText={cat.name.substring(0, 2)} loading="lazy" />
                             {cat.name}
                           </Link>
                         );

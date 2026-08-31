@@ -153,7 +153,8 @@ const assignDeliveryAgent = asyncHandler(async (req, res) => {
 
 // Admin: stats
 const getOrderStats = asyncHandler(async (req, res) => {
-  const stats = await orderService.getStats();
+  const { from, to } = req.query;
+  const stats = await orderService.getStats({ from, to });
   ApiResponse.ok(stats).send(res);
 });
 

@@ -79,6 +79,7 @@ export default function Dashboard() {
   const [error, setError] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [activePreset, setActivePreset] = useState('all');
   const [lastUpdated, setLastUpdated] = useState(null);
   const [lowStockPage, setLowStockPage] = useState(0);
 
@@ -105,7 +106,7 @@ export default function Dashboard() {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [from, to]);
 
   /* ── Loading skeleton ── */
   if (loading) {
@@ -168,6 +169,46 @@ export default function Dashboard() {
   const lowStockItemsPerPage = 5;
   const paginatedLowStock = lowStockItems.slice(lowStockPage * lowStockItemsPerPage, (lowStockPage + 1) * lowStockItemsPerPage);
   const totalLowStockPages = Math.ceil(lowStockItems.length / lowStockItemsPerPage);
+
+  const dateRangeLabel = (() => {
+    if (!from || !to) return 'All time';
+    const f = new Date(from), t = new Date(to);
+    const sameYear = f.getFullYear() === t.getFullYear();
+    const fmtFrom = f.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
+    const fmtTo = t.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    if (from === to) return fmtTo;
+    return `${fmtFrom} \u2013 ${fmtTo}`;
+  })();
+
+  const DATE_PRESETS = [
+    { label: 'All Time', key: 'all' },
+    { label: 'Today', key: 'today' },
+    { label: '7 Days', key: '7D' },
+    { label: '30 Days', key: '30D' },
+    { label: 'This Month', key: 'month' },
+  ];
+
+  const applyPreset = (key) => {
+    if (key === 'all') {
+      setFrom('');
+      setTo('');
+      setActivePreset('all');
+      return;
+    }
+    const today = new Date();
+    const t = today.toISOString().slice(0, 10);
+    let f;
+    switch (key) {
+      case 'today': f = t; break;
+      case '7D': { const d = new Date(); d.setDate(d.getDate() - 6); f = d.toISOString().slice(0, 10); break; }
+      case '30D': { const d = new Date(); d.setDate(d.getDate() - 29); f = d.toISOString().slice(0, 10); break; }
+      case 'month': { const d = new Date(); d.setDate(1); f = d.toISOString().slice(0, 10); break; }
+      default: f = t;
+    }
+    setFrom(f);
+    setTo(t);
+    setActivePreset(key);
+  };
 
   const greeting = (() => {
     const h = new Date().getHours();
@@ -247,28 +288,118 @@ export default function Dashboard() {
     );
   };
 
-  /* ── ApexCharts Configs ── */
+  /* ── ApexCharts — Production-Grade Config ── */
+  const xLabels = trend.map((d, i) => {
+    const date = new Date(d.period);
+    // For long ranges, only show every Nth label to avoid crowding
+    const step = trend.length > 20 ? Math.ceil(trend.length / 10) : 1;
+    if (i % step !== 0 && i !== trend.length - 1) return '';
+    return date.toLocaleDateString('en-IN', trend.length > 7
+      ? { day: 'numeric', month: 'short' }
+      : { weekday: 'short', day: 'numeric' });
+  });
+
   const areaOptions = {
-    chart: { type: 'area', toolbar: { show: false }, fontFamily: 'inherit', parentHeightOffset: 0 },
-    colors: ['#C46B2C', '#2B5F8E'],
-    fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0, stops: [0, 100] } },
-    dataLabels: { enabled: false },
-    stroke: { curve: 'smooth', width: 2.5 },
-    xaxis: {
-      categories: trend.map(d => new Date(d.period).toLocaleDateString('en-IN', { weekday: 'short' })),
-      axisBorder: { show: false }, axisTicks: { show: false },
-      labels: { style: { colors: 'var(--muted)', fontSize: '12px' } },
-      crosshairs: { stroke: { color: 'var(--line-strong)' } },
-      tooltip: { enabled: false }
+    chart: {
+      type: 'area',
+      toolbar: { show: false },
+      fontFamily: 'Manrope, inherit',
+      parentHeightOffset: 0,
+      animations: { enabled: true, easing: 'easeinout', speed: 600, animateGradually: { enabled: true, delay: 60 } },
+      dropShadow: { enabled: true, top: 8, left: 0, blur: 12, color: '#C46B2C', opacity: 0.12 },
     },
-    yaxis: { labels: { style: { colors: 'var(--muted)', fontSize: '11px' }, formatter: (v) => `\u20B9${(v / 1000).toFixed(0)}k` } },
-    grid: { borderColor: 'var(--line)', strokeDashArray: 3, xaxis: { lines: { show: false } }, yaxis: { lines: { show: true } }, padding: { top: 0, right: 0, bottom: 0, left: 10 } },
-    tooltip: { theme: 'light', y: { formatter: (val, { seriesIndex }) => seriesIndex === 0 ? inr(val) : val } },
-    legend: { show: false }
+    colors: ['#C46B2C', '#3B82F6'],
+    fill: {
+      type: ['gradient', 'gradient'],
+      gradient: {
+        type: 'vertical',
+        shadeIntensity: 0.5,
+        opacityFrom: [0.35, 0.25],
+        opacityTo: [0.01, 0.01],
+        stops: [0, 90, 100],
+      },
+    },
+    dataLabels: { enabled: false },
+    stroke: { curve: 'smooth', width: [3, 2.5], dashArray: [0, 0] },
+    markers: {
+      size: 0,
+      hover: { size: 6, sizeOffset: 2 },
+      strokeColors: ['#C46B2C', '#3B82F6'],
+      strokeWidth: 2,
+      fillOpacity: 1,
+      colors: ['#fff'],
+    },
+    xaxis: {
+      categories: xLabels,
+      axisBorder: { show: false },
+      axisTicks: { show: false },
+      labels: {
+        style: { colors: '#766A61', fontSize: '11px', fontFamily: 'Manrope, inherit', fontWeight: 500 },
+        rotate: -20,
+        rotateAlways: false,
+        hideOverlappingLabels: true,
+      },
+      crosshairs: {
+        show: true,
+        width: 1,
+        stroke: { color: '#D4C8B8', width: 1.5, dashArray: 4 },
+      },
+      tooltip: { enabled: false },
+    },
+    yaxis: [
+      {
+        seriesName: 'Revenue',
+        labels: {
+          style: { colors: '#C46B2C', fontSize: '11px', fontFamily: 'Manrope, inherit', fontWeight: 600 },
+          formatter: (v) => v >= 1000 ? `₹${(v / 1000).toFixed(0)}k` : `₹${v}`,
+        },
+        axisBorder: { show: false },
+        axisTicks: { show: false },
+      },
+      {
+        seriesName: 'Orders',
+        opposite: true,
+        labels: {
+          style: { colors: '#3B82F6', fontSize: '11px', fontFamily: 'Manrope, inherit', fontWeight: 600 },
+          formatter: (v) => Math.round(v),
+        },
+        axisBorder: { show: false },
+        axisTicks: { show: false },
+      },
+    ],
+    grid: {
+      borderColor: '#E8DED2',
+      strokeDashArray: 4,
+      xaxis: { lines: { show: false } },
+      yaxis: { lines: { show: true } },
+      padding: { top: 8, right: 16, bottom: 0, left: 8 },
+    },
+    tooltip: {
+      shared: true,
+      intersect: false,
+      theme: false,
+      custom: ({ series, seriesIndex, dataPointIndex, w }) => {
+        const rev = series[0][dataPointIndex] || 0;
+        const ord = series[1][dataPointIndex] || 0;
+        const label = w.globals.categoryLabels[dataPointIndex] || xLabels[dataPointIndex] || '';
+        return `<div style="background:#FFFDFC;border:1px solid #E8DED2;border-radius:10px;padding:12px 16px;box-shadow:0 8px 32px -8px rgba(36,27,22,0.18);font-family:Manrope,sans-serif;min-width:160px;">
+          <div style="font-size:11px;font-weight:700;color:#766A61;text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px;">${label}</div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+            <span style="width:10px;height:10px;border-radius:50%;background:#C46B2C;flex-shrink:0;"></span>
+            <span style="font-size:13px;font-weight:700;color:#241B16;">₹${Number(rev).toLocaleString('en-IN')}</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="width:10px;height:10px;border-radius:50%;background:#3B82F6;flex-shrink:0;"></span>
+            <span style="font-size:13px;font-weight:700;color:#241B16;">${ord} orders</span>
+          </div>
+        </div>`;
+      },
+    },
+    legend: { show: false },
   };
   const areaSeries = [
-    { name: 'Revenue', data: trend.map(d => d.revenue || 0) },
-    { name: 'Orders', data: trend.map(d => d.orders || 0) }
+    { name: 'Revenue', data: trend.map(d => Number(d.revenue) || 0) },
+    { name: 'Orders', data: trend.map(d => Number(d.orders) || 0) },
   ];
   const pieOptions = {
     chart: { type: 'donut', fontFamily: 'inherit' },
@@ -289,9 +420,7 @@ export default function Dashboard() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-ink">Dashboard</h1>
-          <p className="text-sm text-muted mt-0.5">
-            {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-          </p>
+          <p className="text-sm text-muted mt-0.5">{dateRangeLabel}</p>
         </div>
         <div className="flex items-center gap-2.5">
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200">
@@ -301,6 +430,23 @@ export default function Dashboard() {
           <button onClick={load} className="btn btn-secondary btn-sm gap-1.5">
             <RefreshCw size={13} /> Refresh
           </button>
+        </div>
+      </div>
+
+      {/* Date Range Controls */}
+      <div className="flex flex-wrap items-center gap-2">
+        {DATE_PRESETS.map(p => (
+          <button key={p.key} onClick={() => applyPreset(p.key)}
+            className="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all duration-200"
+            style={activePreset === p.key ? { background: 'var(--ink)', color: 'var(--paper)' } : { background: 'var(--surface-2)', color: 'var(--ink-2)', border: '1px solid var(--line)' }}>
+            {p.label}
+          </button>
+        ))}
+        <div className="w-px h-6 mx-1" style={{ background: 'var(--line)' }} />
+        <div className="flex items-center gap-2">
+          <DatePicker value={from} onChange={(e) => { setFrom(e.target.value); setActivePreset(''); }} className="w-32" />
+          <span className="text-xs" style={{ color: 'var(--muted)' }}>to</span>
+          <DatePicker value={to} onChange={(e) => { setTo(e.target.value); setActivePreset(''); }} className="w-32" />
         </div>
       </div>
 
@@ -323,7 +469,7 @@ export default function Dashboard() {
             <div className="flex items-end justify-between gap-2">
               <div>
                 <div className="text-[28px] font-bold tracking-tight text-ink tnum leading-none">{inr(s.totalRevenue)}</div>
-                <div className="text-xs text-muted mt-1.5">vs last month {inr(s.lastMonthRevenue)}</div>
+                <div className="text-xs text-muted mt-1.5">Total revenue for period</div>
               </div>
               <div className="w-24 h-14 -mb-1">
                 <Chart options={sparkOpts('#16a34a')} series={[{ data: trend.map(d => d.revenue || 0) }]} type="area" height={56} />
@@ -357,7 +503,7 @@ export default function Dashboard() {
             <div className="flex items-end justify-between gap-2">
               <div>
                 <div className="text-[28px] font-bold tracking-tight text-ink tnum leading-none">{s.todayOrders ?? 0}</div>
-                <div className="text-xs text-muted mt-1.5">vs yesterday {s.yesterdayOrders ?? 0}</div>
+                <div className="text-xs text-muted mt-1.5">Orders placed today</div>
               </div>
               <div className="w-24 h-14 -mb-1">
                 <Chart options={barSparkOpts} series={[{ data: trend.map(d => d.orders || 0) }]} type="bar" height={56} />
@@ -394,7 +540,7 @@ export default function Dashboard() {
             <div className="flex items-end justify-between gap-2">
               <div>
                 <div className="text-[28px] font-bold tracking-tight text-ink tnum leading-none">{(s.totalCustomers ?? 0).toLocaleString('en-IN')}</div>
-                <div className="text-xs text-muted mt-1.5">vs last week {(s.lastWeekCustomers ?? 0).toLocaleString('en-IN')}</div>
+                <div className="text-xs text-muted mt-1.5">Total registered customers</div>
               </div>
               <div className="flex items-center -space-x-2 shrink-0">
                 {AVATARS.map((src, i) => (
@@ -434,7 +580,7 @@ export default function Dashboard() {
             <div className="flex items-end justify-between gap-2">
               <div>
                 <div className="text-[28px] font-bold tracking-tight text-ink tnum leading-none">{inr(s.avgOrderValue)}</div>
-                <div className="text-xs text-muted mt-1.5">vs last month {inr(s.lastMonthAvgOrderValue)}</div>
+                <div className="text-xs text-muted mt-1.5">Revenue per order (avg)</div>
               </div>
               <div className="w-24 h-14 -mb-1">
                 <Chart options={sparkOpts('#f59e0b')} series={[{ data: trend.map(d => Math.round((d.revenue || 0) / Math.max(d.orders || 1, 1))) }]} type="area" height={56} />
@@ -456,10 +602,10 @@ export default function Dashboard() {
       {/* \u2550\u2550\u2550 SECONDARY QUICK-STATS \u2550\u2550\u2550 */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
         {[
-          { label: 'Week Revenue', value: inr(weekRevenue), icon: TrendingUp, accent: 'bg-emerald-50', iconColor: 'text-emerald-600', sub: `vs last week ${inr(s.lastWeekRevenue)}`, growth: weekRevGrowth },
-          { label: 'Week Orders', value: weekOrders, icon: Package, accent: 'bg-blue-50', iconColor: 'text-blue-600', sub: `vs last week ${s.lastWeekOrders ?? 0}`, growth: weekOrdGrowth },
-          { label: 'Pending Orders', value: s.pendingOrders ?? 0, icon: Clock, accent: 'bg-amber-50', iconColor: 'text-amber-600', sub: `vs yesterday ${s.yesterdayPendingOrders ?? 0}`, growth: pendGrowth },
-          { label: 'Low Stock Items', value: s.lowStockCount ?? 0, icon: AlertTriangle, accent: 'bg-red-50', iconColor: 'text-red-600', sub: `vs yesterday ${s.yesterdayLowStock ?? 0}`, growth: lowStockGrowth },
+          { label: 'Period Revenue', value: inr(weekRevenue), icon: TrendingUp, accent: 'bg-emerald-50', iconColor: 'text-emerald-600', sub: dateRangeLabel },
+          { label: 'Period Orders', value: weekOrders, icon: Package, accent: 'bg-blue-50', iconColor: 'text-blue-600', sub: `${weekOrders} orders in range` },
+          { label: 'Pending Orders', value: s.pendingOrders ?? 0, icon: Clock, accent: 'bg-amber-50', iconColor: 'text-amber-600', sub: 'Awaiting fulfilment' },
+          { label: 'Low Stock Items', value: s.lowStockCount ?? 0, icon: AlertTriangle, accent: 'bg-red-50', iconColor: 'text-red-600', sub: 'Items below threshold' },
         ].map((item) => {
           const Icon = item.icon;
           return (
@@ -485,7 +631,7 @@ export default function Dashboard() {
 
       {/* \u2550\u2550\u2550 REVENUE CHART \u2550\u2550\u2550 */}
       <div className="card p-0 overflow-hidden">
-        <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-line flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-line flex items-center justify-between gap-4">
           <div>
             <h2 className="text-base font-bold text-ink flex items-center gap-2">
               <span className="w-1.5 h-5 rounded-full bg-accent" />
@@ -500,17 +646,9 @@ export default function Dashboard() {
               </span>
             </div>
           </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <div>
-              <label className="text-[11px] font-bold uppercase tracking-wider text-muted mb-1.5 block">From</label>
-              <DatePicker value={from} onChange={(e) => setFrom(e.target.value)} className="w-36" />
-            </div>
-            <div>
-              <label className="text-[11px] font-bold uppercase tracking-wider text-muted mb-1.5 block">To</label>
-              <DatePicker value={to} onChange={(e) => setTo(e.target.value)} className="w-36" />
-            </div>
-            <button onClick={load} className="btn btn-primary h-11 px-6 shadow-sm">Apply</button>
-          </div>
+          <span className="text-xs font-medium px-2.5 py-1 rounded-lg" style={{ background: 'var(--surface-2)', color: 'var(--ink-2)', border: '1px solid var(--line)' }}>
+            {dateRangeLabel}
+          </span>
         </div>
         <div className="px-3 sm:px-4 py-4">
           {trend.every((d) => !d.revenue) ? (
@@ -520,7 +658,7 @@ export default function Dashboard() {
               <p className="text-xs">No revenue recorded for this period.</p>
             </div>
           ) : (
-            <div className="h-56 sm:h-72 -ml-2">
+            <div className="h-64 sm:h-80 xl:h-96">
               <Chart options={areaOptions} series={areaSeries} type="area" height="100%" />
             </div>
           )}

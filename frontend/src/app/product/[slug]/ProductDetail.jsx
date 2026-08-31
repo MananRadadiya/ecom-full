@@ -3,7 +3,7 @@
 // src/app/product/[slug]/ProductDetail.jsx
 import { useState, useRef } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import FallbackImage from '@/components/ui/FallbackImage';
 import { CheckCircle2, ChevronRight, Share2, Heart, Plus, Minus, Info, AlertTriangle, Truck, Zap, PackageOpen, Award, ShieldCheck, HelpCircle, RotateCcw, Star, Bell } from 'lucide-react';
 
 import ProductCard from '@/components/ui/ProductCard';
@@ -98,17 +98,15 @@ export default function ProductDetail({ product, related = [], reviews: initialR
             onMouseMove={onMove}
           >
             {images[selectedImage] ? (
-              <Image
+              <FallbackImage
                 src={images[selectedImage]}
                 alt={product.name}
-                fill
-                priority
-                sizes="(max-width:1024px) 100vw, 50vw"
-                className="object-cover transition-transform duration-300"
+                fallbackText="No Image"
+                className="w-full h-full object-cover transition-transform duration-300"
                 style={zoom.active ? { transform: 'scale(1.8)', transformOrigin: `${zoom.x}% ${zoom.y}%`, transitionTimingFunction: 'var(--ease)' } : undefined}
               />
             ) : (
-              <div className="w-full h-full grid place-items-center text-muted text-sm">No image</div>
+              <div className="w-full h-full grid place-items-center text-muted text-sm bg-surface-2">No image</div>
             )}
             {discount > 0 && <span className="flag flag-sale">{discount}% off</span>}
             {product.isOrganic && !discount && <span className="flag">Organic</span>}
@@ -127,7 +125,7 @@ export default function ProductDetail({ product, related = [], reviews: initialR
                     : 'ring-1 ring-line hover:ring-line-strong'
                     }`}
                 >
-                  {img ? <Image src={img} alt="" fill className="object-cover" sizes="80px" /> : null}
+                  {img ? <FallbackImage src={img} alt="" className="w-full h-full object-cover" /> : null}
                 </button>
               ))}
             </div>

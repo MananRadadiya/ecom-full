@@ -297,6 +297,17 @@ class ProductRepository {
     return products;
   }
 
+  // Find seasonal products
+  async findSeasonal(limit = 12) {
+    const [rows] = await pool.query(
+      `SELECT ${this._buildSelectWithJoins()} ${this._buildJoins()} WHERE p.is_active = 1 AND p.is_seasonal = 1 ORDER BY p.sort_order ASC, p.average_rating DESC LIMIT ?`,
+      [limit]
+    );
+    const products = rows.map((p) => this._shapeProduct(p));
+    for (const p of products) { await this._attachChildren(p); }
+    return products;
+  }
+
   // ─── Update ─────────────────────────────────────────
   // Update a product by its ID
   async updateById(id, data) {

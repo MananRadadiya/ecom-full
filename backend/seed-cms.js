@@ -38,6 +38,42 @@ const pages = [
     meta_title: 'Shipping Policy - GroceryHub',
     meta_description: 'GroceryHub Shipping Policy.',
     sort_order: 3
+  },
+  {
+    title: 'About Us',
+    slug: 'about-us',
+    content: '<h2>About GroceryHub</h2><p>We are a leading online grocery platform committed to delivering fresh produce and daily essentials right to your doorstep. Founded with the mission to simplify shopping, we partner with trusted local suppliers to ensure the highest quality.</p>',
+    is_active: 1,
+    meta_title: 'About Us - GroceryHub',
+    meta_description: 'Learn more about GroceryHub and our mission.',
+    sort_order: 4
+  },
+  {
+    title: 'Privacy Policy',
+    slug: 'privacy-policy',
+    content: '<h2>Privacy Policy</h2><p>Your privacy is important to us. This policy outlines how we collect, use, and protect your personal information when you use our platform. We never sell your data to third parties.</p>',
+    is_active: 1,
+    meta_title: 'Privacy Policy - GroceryHub',
+    meta_description: 'Read the GroceryHub Privacy Policy.',
+    sort_order: 5
+  },
+  {
+    title: 'Terms & Conditions',
+    slug: 'terms',
+    content: '<h2>Terms & Conditions</h2><p>By accessing and using GroceryHub, you agree to comply with our terms. These cover acceptable use, account responsibilities, order processes, and dispute resolution.</p>',
+    is_active: 1,
+    meta_title: 'Terms & Conditions - GroceryHub',
+    meta_description: 'Read the Terms & Conditions of GroceryHub.',
+    sort_order: 6
+  },
+  {
+    title: 'Refund Policy',
+    slug: 'refund-policy',
+    content: '<h2>Refund Policy</h2><p>We stand by the quality of our products. If you are unsatisfied, we offer a hassle-free 100% refund on damaged or expired items reported within 24 hours of delivery.</p>',
+    is_active: 1,
+    meta_title: 'Refund Policy - GroceryHub',
+    meta_description: 'Read the GroceryHub Refund Policy.',
+    sort_order: 7
   }
 ];
 

@@ -219,7 +219,7 @@ export default function ProductSection({
           <div className="empty border-y border-line py-12 px-4 sm:px-6">
             <p className="text-ink-2 font-medium">Nothing here yet</p>
             <p className="text-sm text-muted mt-1">New products land daily. Check back soon or browse the full shop.</p>
-            <Link href="/shop" className="btn btn-primary mt-4 inline-block">Browse shop</Link>
+            <Link href="/shop" className="btn btn-primary mt-4">Browse shop</Link>
           </div>
         ) : (
           <div className={containerCls} style={railStyle} ref={scrollRef} onScroll={handleScroll}>

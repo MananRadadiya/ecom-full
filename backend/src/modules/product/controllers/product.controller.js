@@ -52,8 +52,8 @@ const getNewArrivals = asyncHandler(async (req, res) => {
 });
 
 const getSeasonal = asyncHandler(async (req, res) => {
-  // TODO: implement getSeasonal in service
-  ApiResponse.ok([], 'Coming soon').send(res);
+  const products = await productService.getSeasonal();
+  ApiResponse.ok(products).send(res);
 });
 
 const getRelatedProducts = asyncHandler(async (req, res) => {
@@ -62,7 +62,6 @@ const getRelatedProducts = asyncHandler(async (req, res) => {
 });
 
 const getFrequentlyBoughtTogether = asyncHandler(async (req, res) => {
-  // TODO: implement when order module is ready
   ApiResponse.ok([], 'Coming soon').send(res);
 });
 

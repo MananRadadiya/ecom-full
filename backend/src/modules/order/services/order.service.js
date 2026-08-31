@@ -518,8 +518,8 @@ class OrderService {
   }
 
   // ─── Dashboard stats ────────────────────────────
-  async getStats() {
-    const stats = await orderModel.getStats();
+  async getStats(params = {}) {
+    const stats = await orderModel.getStats(params);
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);

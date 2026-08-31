@@ -212,6 +212,10 @@ class ProductService {
     const products = await productRepository.findNewArrivals();
     return products.map(p => this._transformForFrontend(p));
   }
+  async getSeasonal() {
+    const products = await productRepository.findSeasonal();
+    return products.map(p => this._transformForFrontend(p));
+  }
 
   async getRelated(slug) {
     const product = await productRepository.findBySlug(slug);

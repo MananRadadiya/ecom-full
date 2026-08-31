@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
 import apiClient from '@/lib/apiClient';
+import FallbackImage from '@/components/ui/FallbackImage';
 
 export const metadata = {
   title: 'Browse Categories | GroceryHub',
@@ -52,11 +53,11 @@ export default async function CategoriesPage() {
                   href={`/category/${cat.slug}`}
                   className="cat-browse-card"
                 >
-                  <img
+                  <FallbackImage
                     src={cat.image}
                     alt={cat.name}
                     className="cat-browse-card-img"
-                    loading="lazy"
+                    fallbackText={cat.name}
                   />
                   <div className="cat-browse-card-overlay" />
                   <div className="cat-browse-card-arrow">

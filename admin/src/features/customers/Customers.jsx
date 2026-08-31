@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Download, Search, Users, UserCheck, UserX, Clock,
   Mail, Phone, MapPin, ShoppingBag,
@@ -10,6 +10,7 @@ import apiClient from '../../lib/apiClient';
 import { useConfirm } from '../../context/ConfirmContext';
 import toast from 'react-hot-toast';
 import Pagination from '../../components/ui/Pagination';
+import Highlight from '../../components/ui/Highlight';
 
 const inr = (n) => `₹${(n ?? 0).toLocaleString('en-IN')}`;
 
@@ -246,9 +247,19 @@ export default function Customers() {
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
-  const [search, setSearch] = useState('');
-  const [searchInput, setSearchInput] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [search, setSearch] = useState(searchParams.get('search') || '');
+  const [searchInput, setSearchInput] = useState(searchParams.get('search') || '');
   const [statusFilter, setStatusFilter] = useState('all');
+
+  useEffect(() => {
+    const s = searchParams.get('search');
+    if (s !== null && s !== search) {
+      setSearch(s);
+      setSearchInput(s);
+      setPage(1);
+    }
+  }, [searchParams]);
 
   const fetchCustomers = async () => {
     setLoading(true);
@@ -273,7 +284,7 @@ export default function Customers() {
   const inactiveCount = customers.filter(c => c.status === 'inactive').length;
   const pendingCount = customers.filter(c => c.status === 'pending').length;
 
-  const handleSearch = (e) => { e.preventDefault(); setPage(1); setSearch(searchInput); };
+  const handleSearch = (e) => { e.preventDefault(); setPage(1); setSearchParams(prev => { if (searchInput) prev.set('search', searchInput); else prev.delete('search'); return prev; }); setSearch(searchInput); };
 
   /* Toggle status with confirmation */
   const toggleStatus = async (id, currentStatus, name) => {
@@ -453,10 +464,10 @@ export default function Customers() {
                             {c.name?.[0]?.toUpperCase()}
                           </span>
                           <div className="min-w-0">
-                            <div className="text-[13px] font-medium truncate" style={{ color: 'var(--ink)' }}>{c.name}</div>
+                            <div className="text-[13px] font-medium truncate" style={{ color: 'var(--ink)' }}><Highlight text={c.name} highlight={search} /></div>
                             {c.city && (
                               <div className="flex items-center gap-1 text-[11px] mt-0.5" style={{ color: 'var(--muted)' }}>
-                                <MapPin size={10} /> {c.city}
+                                <MapPin size={10} /> <Highlight text={c.city} highlight={search} />
                               </div>
                             )}
                           </div>
@@ -467,7 +478,7 @@ export default function Customers() {
                       <td className="py-2.5 px-4">
                         <div className="flex items-center gap-1.5 text-[13px]" style={{ color: 'var(--ink-2)' }}>
                           <Mail size={12} className="shrink-0" style={{ color: 'var(--muted)' }} />
-                          <span className="truncate">{c.email}</span>
+                          <span className="truncate"><Highlight text={c.email} highlight={search} /></span>
                         </div>
                         <div className="flex items-center gap-1.5 text-[11px] mt-1" style={{ color: 'var(--muted)' }}>
                           <Phone size={11} className="shrink-0" /> {c.mobile || '—'}

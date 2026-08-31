@@ -5,11 +5,12 @@
   "scripts": {
     "dev": "next dev --webpack --hostname 0.0.0.0",
     "build": "next build && node copy-static.js",
-    "start": "next start",
+    "start": "set PORT=3001&& set HOSTNAME=0.0.0.0&& node .next/standalone/server.js",
     "start:prod": "set PORT=3002&& set HOSTNAME=0.0.0.0&& node .next/standalone/server.js",
     "lint": "eslint"
   },
   "dependencies": {
+    "@tailwindcss/typography": "^0.5.20",
     "html5-qrcode": "^2.3.8",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.23.0",

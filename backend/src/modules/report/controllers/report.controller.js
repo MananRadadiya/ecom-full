@@ -45,8 +45,8 @@ const tax = asyncHandler(async (req, res) => {
 });
 
 const salesTrend = asyncHandler(async (req, res) => {
-  const data = await reportService.salesTrend7d();
-  ApiResponse.ok(data, '7-day sales trend').send(res);
+  const data = await reportService.salesTrend(req.query);
+  ApiResponse.ok(data, 'Sales trend').send(res);
 });
 
 module.exports = {

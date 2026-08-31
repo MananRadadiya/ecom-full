@@ -256,7 +256,18 @@ export default function Reports() {
       {/* ════════════════ SALES TAB ════════════════ */}
       {tab === 'sales' && (
         <StateBlock loading={loading} error={error} empty={!loading && !error && !(data?.rows?.length)} onRetry={load}>
-          {data && (
+          {data && (() => {
+            const rows = data?.rows || [];
+            
+            // Format labels safely, skipping empty ones for dense charts
+            const xLabels = rows.map((r, i) => {
+              if (rows.length <= 14) return r.period; // Short enough, show all
+              const step = Math.ceil(rows.length / 12);
+              if (i % step !== 0 && i !== rows.length - 1) return '';
+              return r.period;
+            });
+
+            return (
             <>
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 <KPICard label="Total Revenue" value={inr(data?.totals?.revenue)} icon={IndianRupee} accent="bg-emerald-50 text-emerald-600" />
@@ -268,21 +279,56 @@ export default function Reports() {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Revenue Area Chart */}
                 <ChartCard title="Revenue Trend" subtitle={`${period} revenue over time`} tab={tab} chartId="revenue"
-                  onDownload={() => downloadCSV('sales-revenue.csv', ['period', 'revenue', 'orders', 'itemsSold'], data?.rows || [])}>
+                  onDownload={() => downloadCSV('sales-revenue.csv', ['period', 'revenue', 'orders', 'itemsSold'], rows)}>
                   <Chart type="area" height={320} options={{
                     ...baseApex,
-                    chart: { ...baseApex.chart, id: 'sales-revenue' },
-                    colors: ['#16a34a', '#0ea5e9'],
-                    xaxis: { ...baseApex.xaxis, categories: (data?.rows || []).map((r) => r.period) },
+                    chart: { 
+                      ...baseApex.chart, 
+                      id: 'sales-revenue',
+                      dropShadow: { enabled: true, top: 8, left: 0, blur: 12, color: '#C46B2C', opacity: 0.12 }
+                    },
+                    colors: ['#C46B2C', '#3B82F6'],
+                    stroke: { curve: 'smooth', width: [3, 2.5] },
+                    markers: {
+                      size: 0,
+                      hover: { size: 6, sizeOffset: 2 },
+                      strokeColors: ['#C46B2C', '#3B82F6'],
+                      strokeWidth: 2,
+                      colors: ['#fff']
+                    },
+                    fill: {
+                      type: ['gradient', 'gradient'],
+                      gradient: {
+                        type: 'vertical',
+                        shadeIntensity: 0.5,
+                        opacityFrom: [0.35, 0.25],
+                        opacityTo: [0.01, 0.01],
+                        stops: [0, 90, 100]
+                      }
+                    },
+                    xaxis: { 
+                      ...baseApex.xaxis, 
+                      categories: xLabels,
+                      labels: {
+                        ...baseApex.xaxis.labels,
+                        rotate: -20,
+                        hideOverlappingLabels: true,
+                        style: { colors: 'var(--muted)', fontSize: '11px', fontFamily: 'Manrope', fontWeight: 500 }
+                      },
+                      crosshairs: {
+                        show: true,
+                        width: 1,
+                        stroke: { color: 'var(--line-strong)', width: 1.5, dashArray: 4 }
+                      }
+                    },
                     yaxis: [
-                      { ...baseApex.yaxis, title: { text: 'Revenue (₹)', style: { color: 'var(--muted)', fontSize: '11px' } }, labels: { ...baseApex.yaxis.labels, formatter: (v) => `₹${(v / 1000).toFixed(0)}k` } },
-                      { opposite: true, title: { text: 'Orders', style: { color: 'var(--muted)', fontSize: '11px' } }, labels: { style: { colors: 'var(--muted)', fontSize: '11px' } } },
+                      { ...baseApex.yaxis, title: { text: 'Revenue (₹)', style: { color: '#C46B2C', fontSize: '11px', fontWeight: 600 } }, labels: { style: { colors: '#C46B2C', fontSize: '11px', fontWeight: 600 }, formatter: (v) => `₹${(v / 1000).toFixed(0)}k` } },
+                      { opposite: true, title: { text: 'Orders', style: { color: '#3B82F6', fontSize: '11px', fontWeight: 600 } }, labels: { style: { colors: '#3B82F6', fontSize: '11px', fontWeight: 600 } } },
                     ],
-                    fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.35, opacityTo: 0.05, stops: [0, 100] } },
-                    tooltip: { ...baseApex.tooltip, y: { formatter: (v, { seriesIndex }) => seriesIndex === 0 ? inr(v) : v } },
+                    tooltip: { ...baseApex.tooltip, y: { formatter: (v, { seriesIndex }) => seriesIndex === 0 ? inr(v) : Math.round(v) } },
                   }} series={[
-                    { name: 'Revenue', data: (data?.rows || []).map((r) => r.revenue || 0) },
-                    { name: 'Orders', data: (data?.rows || []).map((r) => r.orders || 0) },
+                    { name: 'Revenue', data: rows.map((r) => r.revenue || 0) },
+                    { name: 'Orders', data: rows.map((r) => r.orders || 0) },
                   ]} />
                 </ChartCard>
 
@@ -290,17 +336,29 @@ export default function Reports() {
                 <ChartCard title="Revenue Breakdown" subtitle="Revenue distribution by period">
                   <Chart type="bar" height={320} options={{
                     ...baseApex,
-                    chart: { ...baseApex.chart, id: 'revenue-bar' },
+                    chart: { 
+                      ...baseApex.chart, 
+                      id: 'revenue-bar',
+                    },
                     plotOptions: { bar: { borderRadius: 4, columnWidth: '60%' } },
-                    colors: ['#0ea5e9'],
-                    xaxis: { ...baseApex.xaxis, categories: (data?.rows || []).map((r) => r.period) },
-                    yaxis: { ...baseApex.yaxis, labels: { ...baseApex.yaxis.labels, formatter: (v) => `₹${(v / 1000).toFixed(0)}k` } },
+                    colors: ['#3B82F6'],
+                    xaxis: { 
+                      ...baseApex.xaxis, 
+                      categories: xLabels,
+                      labels: {
+                        ...baseApex.xaxis.labels,
+                        rotate: -20,
+                        hideOverlappingLabels: true,
+                        style: { colors: 'var(--muted)', fontSize: '11px', fontFamily: 'Manrope', fontWeight: 500 }
+                      }
+                    },
+                    yaxis: { ...baseApex.yaxis, labels: { style: { colors: 'var(--muted)', fontSize: '11px', fontWeight: 500 }, formatter: (v) => `₹${(v / 1000).toFixed(0)}k` } },
                     tooltip: { ...baseApex.tooltip, y: { formatter: (v) => inr(v) } },
-                  }} series={[{ name: 'Revenue', data: (data?.rows || []).map((r) => r.revenue || 0) }]} />
+                  }} series={[{ name: 'Revenue', data: rows.map((r) => r.revenue || 0) }]} />
                 </ChartCard>
               </div>
             </>
-          )}
+          )})()}
         </StateBlock>
       )}
 

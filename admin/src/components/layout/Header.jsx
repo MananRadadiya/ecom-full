@@ -33,7 +33,14 @@ export default function Header({ collapsed, onToggleSidebar }) {
     setSearchOpen(false);
     setQ('');
     setResults({ orders: [], products: [], customers: [] });
-    navigate(`/orders?search=${encodeURIComponent(value)}`);
+    const path = window.location.pathname;
+    if (path.startsWith('/products')) {
+      navigate(`/products?search=${encodeURIComponent(value)}`);
+    } else if (path.startsWith('/customers')) {
+      navigate(`/customers?search=${encodeURIComponent(value)}`);
+    } else {
+      navigate(`/orders?search=${encodeURIComponent(value)}`);
+    }
   };
 
   const goToRoute = (path, name) => {
@@ -260,7 +267,7 @@ export default function Header({ collapsed, onToggleSidebar }) {
                 {recent.length > 0 ? (
                   <div className="flex flex-wrap gap-2">
                     {recent.map((term) => (
-                      <button key={term} onClick={() => submit(term)} 
+                      <button key={term} onClick={() => { setQ(term); query(term); searchRef.current?.focus(); }} 
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm transition-colors"
                         style={{ border: '1px solid var(--line)', background: 'var(--surface-2)', color: 'var(--ink-2)' }}
                       >

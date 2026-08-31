@@ -1,0 +1,57 @@
+{
+    # Global options
+    email {$TLS_EMAIL}
+}
+
+(security_headers) {
+    header {
+        # HSTS — force HTTPS for 1 year, include subdomains
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        # Prevent clickjacking
+        X-Frame-Options "SAMEORIGIN"
+        # Prevent MIME-type sniffing
+        X-Content-Type-Options "nosniff"
+        # Referrer policy
+        Referrer-Policy "strict-origin-when-cross-origin"
+        # Permissions policy — restrict browser features
+        Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(self)"
+        # Remove server header
+        -Server
+    }
+}
+
+{$DOMAIN} {
+    import security_headers
+    reverse_proxy frontend:3000
+}
+
+api.{$DOMAIN} {
+    import security_headers
+    # Limit request body to 15MB (covers file uploads)
+    request_body {
+        max_size 15MB
+    }
+    reverse_proxy backend:5000
+}
+
+admin.{$DOMAIN} {
+    import security_headers
+    reverse_proxy admin:80
+}
+
+# Grafana — restricted to internal/private networks.
+# Set MONITORING_ALLOWED_IPS env var to a comma-separated list of trusted
+# CIDRs (e.g. your office IP, VPN range) to allow external access.
+# By default only Docker-internal (172.x) and loopback are allowed.
+monitoring.{$DOMAIN} {
+    import security_headers
+
+    # Allow only private network ranges + Docker bridge network.
+    # Anyone outside these ranges gets 403 before even reaching Grafana.
+    @blocked not remote_ip 127.0.0.1 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 {$MONITORING_ALLOWED_IPS:}
+    handle @blocked {
+        respond "Access denied" 403
+    }
+
+    reverse_proxy grafana:3000
+}

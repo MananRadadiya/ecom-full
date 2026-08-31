@@ -83,7 +83,46 @@ module.exports = {
         'scale-in': 'scaleIn 0.2s cubic-bezier(0.22,1,0.36,1) both',
         'heart-pop': 'heartPop 0.35s cubic-bezier(0.22,1,0.36,1) both',
       },
+      typography: {
+        DEFAULT: {
+          css: {
+            color: 'var(--ink-2)',
+            fontFamily: 'var(--font-sans)',
+            a: {
+              color: 'var(--accent)',
+              '&:hover': {
+                color: 'var(--accent-hover)',
+              },
+            },
+            h1: {
+              fontFamily: 'var(--font-display)',
+              color: 'var(--ink)',
+            },
+            h2: {
+              fontFamily: 'var(--font-display)',
+              color: 'var(--ink)',
+            },
+            h3: {
+              fontFamily: 'var(--font-display)',
+              color: 'var(--ink)',
+            },
+            h4: {
+              fontFamily: 'var(--font-display)',
+              color: 'var(--ink)',
+            },
+            strong: {
+              color: 'var(--ink)',
+            },
+            blockquote: {
+              borderLeftColor: 'var(--accent)',
+              color: 'var(--ink-2)',
+            },
+          },
+        },
+      },
     },
   },
-  plugins: [],
+  plugins: [
+    require('@tailwindcss/typography'),
+  ],
 };

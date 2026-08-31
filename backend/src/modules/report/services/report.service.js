@@ -306,16 +306,35 @@ class ReportService {
     };
   }
 
-  async salesTrend7d() {
-    const to = new Date();
-    const from = new Date();
-    from.setDate(from.getDate() - 6);
+  async salesTrend({ from: qFrom, to: qTo } = {}) {
+    let to = qTo ? new Date(qTo) : new Date();
+    if (isNaN(to)) to = new Date();
+    
+    let from;
+    if (qFrom) {
+      from = new Date(qFrom);
+    } else {
+      // If no from date (e.g. All time), find the first order date
+      const [[firstOrder]] = await pool.query('SELECT MIN(created_at) as min_date FROM orders');
+      from = firstOrder?.min_date ? new Date(firstOrder.min_date) : new Date(to);
+      if (!firstOrder?.min_date) from.setDate(from.getDate() - 6);
+    }
+    if (isNaN(from)) {
+      from = new Date(to);
+      from.setDate(from.getDate() - 6);
+    }
+    
     from.setHours(0, 0, 0, 0);
+    to.setHours(23, 59, 59, 999);
 
     const { rows } = await this.salesReport({ period: 'daily', from, to });
     const byDay = Object.fromEntries(rows.map(r => [r.period, r]));
     const out = [];
-    for (let i = 0; i < 7; i++) {
+    
+    const diffTime = to.getTime() - from.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    
+    for (let i = 0; i < diffDays; i++) {
       const d = new Date(from);
       d.setDate(from.getDate() + i);
       const key = d.toISOString().slice(0, 10);
