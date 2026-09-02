@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Zap, Plus, X, Edit2, Trash2, Pause, Play, Search, Percent, DollarSign, Tag, Gift, Flame, PartyPopper, ShoppingBag, Layers, Package, Crown, CalendarDays, CheckCircle2, Clock, ChevronLeft, ChevronRight, ArrowRight, Hash, TrendingUp, Eye, Target } from 'lucide-react';
+import { Zap, Plus, X, Edit2, Trash2, Pause, Play, Search, Percent, DollarSign, Tag, Gift, Flame, PartyPopper, ShoppingBag, Layers, Package, Crown, CalendarDays, CheckCircle2, Clock, ChevronLeft, ChevronRight, ArrowRight, Hash, TrendingUp, Eye, Target, Image as ImageIcon, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import apiClient from '../../lib/apiClient';
 import Pagination from '../../components/ui/Pagination';
+import ImageUploader from '../../components/ui/ImageUploader';
 
 // ── Offer type configuration ──
 const OFFER_TYPES = [
@@ -31,6 +32,9 @@ export default function Offers() {
   const [search, setSearch] = useState('');
   const [modal, setModal] = useState(null);
   const [formType, setFormType] = useState('flashSale');
+  const [bannerFiles, setBannerFiles] = useState([]);
+  const [bannerUrl, setBannerUrl] = useState('');
+  const [saving, setSaving] = useState(false);
   const [mockKey, setMockKey] = useState(0);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(15);
@@ -59,6 +63,43 @@ export default function Offers() {
   }, [filterType]);
 
   useEffect(() => { fetchOffers(); }, [fetchOffers]);
+
+  // Listen for AI-suggested offer creation
+  useEffect(() => {
+    const handleAiCreate = (e) => {
+      const action = e.detail;
+      if (!action) return;
+      const rawDiscountType = (action.discountType || '').toLowerCase();
+      const numVal = parseFloat(action.discountValue) || 0;
+      const isFlat = rawDiscountType === 'flat' || rawDiscountType === 'fixed' || numVal > 100 || (action.description && /flat\s*₹/i.test(action.description));
+      const normalizedDiscountType = isFlat ? 'flat' : 'percentage';
+
+      setFormType(action.type || 'flashSale');
+      setBannerFiles([]);
+      setBannerUrl(action.image || '');
+      setModal({
+        mode: 'create',
+        data: {
+          title: action.title || '',
+          description: action.description || '',
+          image: action.image || '',
+          discountType: normalizedDiscountType,
+          discountValue: action.discountValue || 0,
+          maxDiscount: action.maxDiscount || null,
+          minPurchase: action.minPurchase || 0,
+          startDate: action.startDate || '',
+          endDate: action.endDate || '',
+          isActive: true,
+          sortOrder: 0,
+          buyQuantity: action.buyQuantity || 1,
+          getQuantity: action.getQuantity || 1,
+        },
+      });
+      toast.success('✨ AI pre-filled the offer form for you!');
+    };
+    window.addEventListener('ai-create-offer', handleAiCreate);
+    return () => window.removeEventListener('ai-create-offer', handleAiCreate);
+  }, []);
 
   const now = new Date();
   const isLive = (o) => o.isActive && new Date(o.startDate) <= now && new Date(o.endDate) >= now;
@@ -106,6 +147,7 @@ export default function Offers() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    setSaving(true);
     const fd = new FormData(e.target);
     const body = {
       _id: modal.mode === 'edit' ? (modal.data.id || modal.data._id) : `${Date.now()}`,
@@ -129,6 +171,22 @@ export default function Offers() {
       body.buyQuantity = Number(fd.get('buyQuantity')) || 1;
       body.getQuantity = Number(fd.get('getQuantity')) || 1;
     }
+
+    let finalImageUrl = bannerUrl?.trim() || null;
+    if (bannerFiles.length > 0) {
+      const uploadFd = new FormData();
+      uploadFd.append('images', bannerFiles[0]);
+      try {
+        const uploadRes = await apiClient.post('/upload/multiple/offers', uploadFd);
+        if (uploadRes.data?.[0]?.url) {
+          finalImageUrl = uploadRes.data[0].url;
+        }
+      } catch (err) {
+        console.warn('Banner image upload error:', err);
+      }
+    }
+    body.image = finalImageUrl;
+
     try {
       if (modal.mode === 'edit') {
         const res = await apiClient.put(`/offers/${modal.data.id || modal.data._id}`, body);
@@ -141,6 +199,7 @@ export default function Offers() {
       }
       setModal(null);
     } catch (err) { toast.error(err.message || 'Failed to save'); }
+    finally { setSaving(false); }
   };
 
   const handleMockData = () => {
@@ -149,12 +208,23 @@ export default function Offers() {
     const end = new Date(start);
     end.setDate(end.getDate() + 7);
 
+    const mockBanners = [
+      'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=80',
+      'https://images.unsplash.com/photo-1608686207856-001b95cf60ca?auto=format&fit=crop&w=1200&q=80',
+      'https://images.unsplash.com/photo-1578916171728-46686eac8d58?auto=format&fit=crop&w=1200&q=80',
+      'https://images.unsplash.com/photo-1506617420156-8e4536971650?auto=format&fit=crop&w=1200&q=80',
+    ];
+    const pickedBanner = mockBanners[Math.floor(Math.random() * mockBanners.length)];
+    setBannerUrl(pickedBanner);
+    setBannerFiles([]);
+
     setModal(prev => ({
       ...prev,
       data: {
         ...prev.data,
         title: `Test ${OFFER_TYPES.find(t => t.value === formType)?.label} ${Math.floor(Math.random() * 1000)}`,
         description: 'Auto-generated mock offer for quick testing.',
+        image: pickedBanner,
         discountType: 'percentage',
         discountValue: Math.floor(Math.random() * 30) + 10,
         maxDiscount: 500,
@@ -172,6 +242,231 @@ export default function Offers() {
       }
     }));
     setMockKey(k => k + 1);
+  };
+
+  const [generatingBanner, setGeneratingBanner] = useState(false);
+
+  // ── Dynamic Canvas Studio Banner Generator (Instant & Reliable) ──
+  const generateCanvasBanner = (title, desc, type, discountVal, discountTyp) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 375;
+    const ctx = canvas.getContext('2d');
+
+    const text = `${title} ${desc} ${type}`.toLowerCase();
+    const isGanesh = text.includes('ganesh') || text.includes('chaturthi') || text.includes('modak') || text.includes('pooja');
+    const isDiwali = text.includes('diwali') || text.includes('deepavali') || text.includes('mithai') || text.includes('sweet');
+    const isFestival = isGanesh || isDiwali || type === 'festival';
+
+    // 1. Background Gradient
+    const grad = ctx.createLinearGradient(0, 0, 1200, 375);
+    if (isGanesh) {
+      grad.addColorStop(0, '#541000');
+      grad.addColorStop(0.45, '#9A2D00');
+      grad.addColorStop(1, '#D97706');
+    } else if (isDiwali) {
+      grad.addColorStop(0, '#310A4D');
+      grad.addColorStop(0.5, '#7E1D4B');
+      grad.addColorStop(1, '#C2410C');
+    } else if (type === 'flashSale') {
+      grad.addColorStop(0, '#7F1D1D');
+      grad.addColorStop(0.5, '#B91C1C');
+      grad.addColorStop(1, '#EA580C');
+    } else if (type === 'bogo') {
+      grad.addColorStop(0, '#064E3B');
+      grad.addColorStop(0.5, '#047857');
+      grad.addColorStop(1, '#059669');
+    } else {
+      grad.addColorStop(0, '#1E1B4B');
+      grad.addColorStop(0.5, '#3730A3');
+      grad.addColorStop(1, '#4F46E5');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1200, 375);
+
+    // 2. Decorative background glows & geometric circles
+    ctx.save();
+    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(1000, 187, 260, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(1000, 187, 200, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(1000, 187, 130, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // 3. Golden sparkles / festive particles
+    ctx.save();
+    for (let i = 0; i < 45; i++) {
+      const x = Math.random() * 1200;
+      const y = Math.random() * 375;
+      const r = Math.random() * 3.5 + 1;
+      ctx.fillStyle = isFestival ? '#FEF08A' : '#FFFFFF';
+      ctx.globalAlpha = Math.random() * 0.45 + 0.15;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 4. Subtitle / Festival pill
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.beginPath();
+    ctx.roundRect(70, 48, 260, 36, 18);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 13px system-ui, -apple-system, sans-serif';
+    ctx.fillText(isGanesh ? '🕉️ SHREE GANESHAY NAMAH' : isFestival ? '🎉 FESTIVE SPECIAL DEALS' : '⚡ LIMITED TIME OFFER', 86, 71);
+    ctx.restore();
+
+    // 5. Main Title
+    ctx.save();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '900 40px system-ui, -apple-system, sans-serif';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 4;
+    const displayTitle = title || (isGanesh ? 'Ganesh Chaturthi Festive Specials' : 'Super Grocery Offers');
+    ctx.fillText(displayTitle.length > 30 ? displayTitle.slice(0, 28) + '…' : displayTitle, 70, 142);
+    ctx.restore();
+
+    // 6. Description / Subtitle
+    ctx.save();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.font = '500 17px system-ui, -apple-system, sans-serif';
+    const displayDesc = desc || (isGanesh ? 'Modaks, Ghee, Dry Fruits & Pooja Essentials at Best Prices' : 'Save big on fresh farm produce & daily grocery essentials');
+    ctx.fillText(displayDesc.length > 56 ? displayDesc.slice(0, 53) + '…' : displayDesc, 70, 188);
+    ctx.restore();
+
+    // 7. Right-side decorative seal / discount badge
+    ctx.save();
+    ctx.translate(980, 187);
+    ctx.fillStyle = isFestival ? '#F59E0B' : '#EA580C';
+    ctx.beginPath();
+    ctx.arc(0, 0, 88, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.stroke();
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center';
+
+    const numVal = parseFloat(discountVal) || 0;
+    const isFlatVal = discountTyp === 'flat' || discountTyp === 'fixed' || numVal > 100 || (desc && /flat\s*₹/i.test(desc));
+    const labelText = numVal > 0 ? (isFlatVal ? `₹${numVal}` : `${numVal}%`) : 'SPECIAL';
+
+    ctx.font = '900 32px system-ui, sans-serif';
+    ctx.fillText(labelText, 0, 0);
+    ctx.font = 'bold 16px system-ui, sans-serif';
+    ctx.fillText(numVal > 0 ? 'OFF' : 'DEAL', 0, 26);
+    ctx.font = '700 11px system-ui, sans-serif';
+    ctx.fillText('GROCERYHUB', 0, 48);
+    ctx.restore();
+
+    return new Promise((resolve) => {
+      canvas.toBlob((blob) => {
+        if (blob) {
+          const file = new File([blob], `${(title || 'festival-banner').toLowerCase().replace(/[^a-z0-9]/g, '-')}.jpg`, { type: 'image/jpeg' });
+          resolve(file);
+        } else {
+          resolve(null);
+        }
+      }, 'image/jpeg', 0.95);
+    });
+  };
+
+  // ── AI Dynamic Banner Generator (FLUX + Canvas Studio Engine) ──
+  const handleAiSuggestBanner = async (formElement) => {
+    const title = formElement?.querySelector('[name="title"]')?.value?.trim() || '';
+    const desc = formElement?.querySelector('[name="description"]')?.value?.trim() || '';
+    const discountVal = formElement?.querySelector('[name="discountValue"]')?.value || '';
+    const discountTyp = formElement?.querySelector('[name="discountType"]')?.value || 'percentage';
+    const text = `${title} ${desc} ${formType}`.toLowerCase();
+
+    setGeneratingBanner(true);
+    const toastId = toast.loading('🎨 AI is synthesizing custom banner artwork...');
+
+    try {
+      let visualTheme = '';
+
+      if (text.includes('ganesh') || text.includes('chaturthi') || text.includes('modak') || text.includes('pooja')) {
+        visualTheme = 'vibrant Lord Ganesha festival celebration with golden modaks, marigold flower garlands, traditional pooja thali, glowing diya lamps, festive warm ambient lighting';
+      } else if (text.includes('diwali') || text.includes('deepavali') || text.includes('mithai') || text.includes('sweet')) {
+        visualTheme = 'grand Diwali festival celebration with glowing traditional clay diyas, assorted Indian sweets and dry fruit boxes, sparkling warm festive lights, golden bokeh';
+      } else if (text.includes('holi') || text.includes('gulal')) {
+        visualTheme = 'vibrant energetic Holi festival with colorful organic gulal powders in copper bowls, sweet gujiya pastries, celebration atmosphere';
+      } else if (text.includes('navratri') || text.includes('durga') || text.includes('garba')) {
+        visualTheme = 'vibrant Navratri festival celebration with dandiya sticks, traditional festive decor, sweet fasting treats, festive lights';
+      } else if (text.includes('mango') || text.includes('summer')) {
+        visualTheme = 'fresh ripe golden Alphonso mangoes on rustic wooden table with green leaves, sunny bright summer harvest backdrop';
+      } else if (text.includes('fruit') || text.includes('berry') || text.includes('citrus')) {
+        visualTheme = 'luscious assortment of fresh vibrant organic fruits, strawberries, oranges, apples, farm fresh harvest arrangement, water droplets';
+      } else if (text.includes('vegetable') || text.includes('green') || text.includes('organic') || text.includes('farm')) {
+        visualTheme = 'fresh crisp organic farm vegetables, green leafy produce, ripe tomatoes, bell peppers in woven wooden basket, farm fresh natural morning light';
+      } else if (text.includes('dairy') || text.includes('milk') || text.includes('cheese') || text.includes('paneer') || text.includes('butter') || text.includes('breakfast')) {
+        visualTheme = 'fresh organic milk bottles, creamy butter, cottage cheese paneer, healthy wholesome farm breakfast spread, warm kitchen aesthetic';
+      } else if (text.includes('snack') || text.includes('namkeen') || text.includes('tea') || text.includes('chai') || text.includes('biscuit')) {
+        visualTheme = 'crispy Indian snacks, namkeen mixtures, steaming masala chai cup, cookies and treats on festive platter';
+      } else if (text.includes('ration') || text.includes('staple') || text.includes('atta') || text.includes('rice') || text.includes('dal')) {
+        visualTheme = 'premium quality pulses, basmati rice grains, organic whole wheat grains in traditional burlap sacks, grocery store harvest essentials';
+      } else if (formType === 'festival') {
+        visualTheme = `${title || 'Indian Festival'} celebration with traditional festive sweets, decorative floral arrangements, warm golden lighting`;
+      } else {
+        visualTheme = `${title || 'Mega Grocery Discount Sale'} fresh supermarket grocery items, modern e-commerce advertising banner, premium clean studio lighting`;
+      }
+
+      const seed = Math.floor(Math.random() * 999999);
+      const promptText = `panoramic e-commerce advertising banner for ${title || 'Special Grocery Offer'}, ${visualTheme}, wide 16:5 aspect ratio, clean vibrant colors, hyperrealistic 8k, award winning commercial food photography`;
+      const generatedUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText)}?width=1200&height=375&nologo=true&seed=${seed}&model=flux`;
+
+      // Try fetching FLUX AI image with 6s timeout
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 6000);
+
+      try {
+        const res = await fetch(generatedUrl, { signal: controller.signal });
+        clearTimeout(timeout);
+        if (res.ok) {
+          const blob = await res.blob();
+          if (blob && blob.size > 2000) {
+            const file = new File([blob], `${(title || 'banner').toLowerCase().replace(/[^a-z0-9]/g, '-')}.jpg`, { type: 'image/jpeg' });
+            const blobUrl = URL.createObjectURL(file);
+            setBannerFiles([file]);
+            setBannerUrl(blobUrl);
+            setGeneratingBanner(false);
+            toast.success(`✨ Custom AI banner created for "${title || formType}"!`, { id: toastId });
+            return;
+          }
+        }
+      } catch (_e) {
+        clearTimeout(timeout);
+      }
+
+      // Instant Canvas Studio Fallback
+      const canvasFile = await generateCanvasBanner(title, desc, formType, discountVal, discountTyp);
+      if (canvasFile) {
+        const previewUrl = URL.createObjectURL(canvasFile);
+        setBannerFiles([canvasFile]);
+        setBannerUrl(previewUrl);
+        setGeneratingBanner(false);
+        toast.success(`✨ Custom AI banner created for "${title || formType}"!`, { id: toastId });
+      } else {
+        setGeneratingBanner(false);
+        toast.error('Could not generate banner', { id: toastId });
+      }
+    } catch (err) {
+      setGeneratingBanner(false);
+      toast.error('Could not generate banner: ' + err.message, { id: toastId });
+    }
   };
 
   // ── Filters ──
@@ -205,7 +500,7 @@ export default function Offers() {
             <p className="text-sm text-muted mt-0.5">Flash sales, BOGO, bundles & more</p>
           </div>
         </div>
-        <button onClick={() => { setFormType('flashSale'); setModal({ mode: 'create', data: {} }); }} className="btn btn-primary">
+        <button onClick={() => { setFormType('flashSale'); setBannerFiles([]); setBannerUrl(''); setModal({ mode: 'create', data: {} }); }} className="btn btn-primary">
           <Plus size={16} /> Create Offer
         </button>
       </div>
@@ -300,92 +595,186 @@ export default function Offers() {
             <div className="overflow-auto max-h-[calc(100vh-320px)] custom-scrollbar pb-4 pr-2">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {paginated.map((o, i) => {
-            const conf = getTypeConf(o.type);
-            const Icon = conf.icon;
-            const status = getStatusInfo(o);
-            const progress = getTimelineProgress(o);
+                  const conf = getTypeConf(o.type);
+                  const Icon = conf.icon;
+                  const status = getStatusInfo(o);
+                  const progress = getTimelineProgress(o);
 
-            return (
-              <div
-                key={(o.id || o._id)}
-                className="bg-paper border border-line rounded-xl overflow-hidden transition-all duration-200 hover:border-line-strong hover:shadow-sm group"
-                style={{ animation: `riseIn 0.3s ease ${i * 50}ms both` }}
-              >
-                <div className="p-5">
-                  {/* Type badge + status */}
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold" style={{ background: conf.bg, color: conf.color }}>
-                      <Icon size={13} /> {conf.label}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold" style={{ background: status.bg, color: status.color }}>
-                      {status.pulse && (
-                        <span className="relative flex h-2 w-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ background: status.color }} />
-                          <span className="relative inline-flex rounded-full h-2 w-2" style={{ background: status.color }} />
-                        </span>
-                      )}
-                      {!status.pulse && <span className="w-1.5 h-1.5 rounded-full" style={{ background: status.color }} />}
-                      {status.label}
-                    </span>
-                  </div>
+                  return (
+                    <div
+                      key={(o.id || o._id)}
+                      className="bg-paper border border-line rounded-2xl overflow-hidden transition-all duration-300 hover:border-line-strong hover:shadow-lg flex flex-col justify-between group"
+                      style={{ animation: `riseIn 0.3s ease ${i * 50}ms both` }}
+                    >
+                      <div>
+                        {/* ── Top Banner / Header Cover (Fixed Height on all cards for perfect symmetry) ── */}
+                        <div className="relative h-32 w-full overflow-hidden bg-surface-3 flex items-center justify-center">
+                          {o.image ? (
+                            <>
+                              <img
+                                src={o.image}
+                                alt={o.title}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-black/35 pointer-events-none" />
+                            </>
+                          ) : (
+                            <div
+                              className="w-full h-full relative overflow-hidden flex items-center justify-center"
+                              style={{
+                                background: `linear-gradient(135deg, ${conf.bg} 0%, ${conf.color}18 100%)`,
+                                borderBottom: '1px solid var(--line)',
+                              }}
+                            >
+                              {/* Decorative watermark icon */}
+                              <Icon
+                                size={84}
+                                className="absolute -right-3 -bottom-3 opacity-15 pointer-events-none"
+                                style={{ color: conf.color }}
+                              />
+                            </div>
+                          )}
 
-                  {/* Title + Discount */}
-                  <h3 className="text-base font-bold text-ink mb-1">{o.title}</h3>
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-sm font-bold" style={{ color: conf.color }}>{formatDiscount(o)}</span>
-                    {o.maxDiscount && <span className="text-[11px] text-muted">(max ₹{o.maxDiscount})</span>}
-                    {o.minPurchase > 0 && <span className="text-[11px] text-muted">• Min ₹{o.minPurchase}</span>}
-                  </div>
+                          {/* Top Badges Overlay */}
+                          <div className="absolute top-3 inset-x-3 flex items-center justify-between pointer-events-none">
+                            <span
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold shadow-sm"
+                              style={{
+                                background: o.image ? 'rgba(255,255,255,0.92)' : conf.bg,
+                                color: o.image ? 'var(--ink)' : conf.color,
+                                backdropFilter: 'blur(8px)',
+                              }}
+                            >
+                              <Icon size={13} /> {conf.label}
+                            </span>
+                            <span
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold shadow-sm"
+                              style={{
+                                background: o.image ? 'rgba(0,0,0,0.65)' : status.bg,
+                                color: o.image ? '#ffffff' : status.color,
+                                backdropFilter: 'blur(8px)',
+                              }}
+                            >
+                              {status.pulse && (
+                                <span className="relative flex h-2 w-2">
+                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style={{ background: status.color }} />
+                                  <span className="relative inline-flex rounded-full h-2 w-2" style={{ background: status.color }} />
+                                </span>
+                              )}
+                              {!status.pulse && <span className="w-1.5 h-1.5 rounded-full" style={{ background: status.color }} />}
+                              {status.label}
+                            </span>
+                          </div>
 
-                  {/* Description */}
-                  {o.description && <p className="text-xs text-muted mb-3 leading-relaxed">{o.description}</p>}
+                          {/* Bottom Overlay Info (Discount Headline) */}
+                          <div className="absolute bottom-2.5 left-3 right-3 flex items-end justify-between pointer-events-none">
+                            <div
+                              className="text-lg font-black tracking-tight font-display"
+                              style={{
+                                color: o.image ? '#ffffff' : conf.color,
+                                textShadow: o.image ? '0 2px 10px rgba(0,0,0,0.7)' : 'none',
+                              }}
+                            >
+                              {formatDiscount(o)}
+                            </div>
+                          </div>
+                        </div>
 
-                  {/* Timeline progress bar */}
-                  <div className="mb-3">
-                    <div className="flex items-center justify-between text-[10px] text-muted mb-1">
-                      <span>{new Date(o.startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
-                      <span className="font-bold tnum">{progress}% elapsed</span>
-                      <span>{new Date(o.endDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
+                        {/* ── Card Content ── */}
+                        <div className="p-5">
+                          <h3 className="text-base font-bold text-ink mb-1.5 leading-snug line-clamp-1" title={o.title}>
+                            {o.title}
+                          </h3>
+
+                          {/* Conditions / Limits tags */}
+                          <div className="flex items-center gap-2 flex-wrap mb-2.5">
+                            {o.maxDiscount && (
+                              <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-surface-2 border border-line text-muted">
+                                Max ₹{o.maxDiscount}
+                              </span>
+                            )}
+                            {o.minPurchase > 0 && (
+                              <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-surface-2 border border-line text-muted">
+                                Min ₹{o.minPurchase}
+                              </span>
+                            )}
+                            {o.type === 'bogo' && (
+                              <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-surface-2 border border-line text-muted">
+                                Buy {o.buyQuantity || 1} Get {o.getQuantity || 1} Free
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Description */}
+                          {o.description && (
+                            <p className="text-xs text-muted mb-4 leading-relaxed line-clamp-2">
+                              {o.description}
+                            </p>
+                          )}
+
+                          {/* Timeline progress bar */}
+                          <div className="mb-2">
+                            <div className="flex items-center justify-between text-[10px] text-muted mb-1.5">
+                              <span>{new Date(o.startDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
+                              <span className="font-bold tnum">{progress}% elapsed</span>
+                              <span>{new Date(o.endDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>
+                            </div>
+                            <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--surface-3)' }}>
+                              <div
+                                className="h-full rounded-full transition-all duration-700"
+                                style={{
+                                 width: `${progress}%`,
+                                 background: progress >= 100 ? 'var(--bad)' : status.pulse ? 'var(--ok)' : 'var(--accent)',
+                                }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Actions footer */}
+                      <div className="px-5 py-3 border-t border-line bg-surface-1 flex items-center justify-between gap-2">
+                        <button
+                          onClick={() => toggleActive((o.id || o._id))}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all hover:bg-surface-2 text-ink"
+                        >
+                          {o.isActive ? <Pause size={13} /> : <Play size={13} />}
+                          <span>{o.isActive ? 'Pause' : 'Activate'}</span>
+                        </button>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => { setFormType(o.type); setBannerFiles([]); setBannerUrl(o.image || ''); setModal({ mode: 'edit', data: o }); }}
+                            className="w-8 h-8 grid place-items-center rounded-lg hover:bg-surface-2 transition-colors text-muted hover:text-ink"
+                            title="Edit Offer"
+                          >
+                            <Edit2 size={14} />
+                          </button>
+                          <button
+                            onClick={() => removeOffer((o.id || o._id))}
+                            className="w-8 h-8 grid place-items-center rounded-lg hover:bg-surface-2 transition-colors text-muted hover:text-bad"
+                            title="Delete Offer"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                    <div className="h-1.5 rounded-full overflow-hidden" style={{ background: 'var(--surface-3)' }}>
-                      <div
-                        className="h-full rounded-full transition-all duration-700"
-                        style={{
-                          width: `${progress}%`,
-                          background: progress >= 100 ? 'var(--bad)' : status.pulse ? 'var(--ok)' : 'var(--accent)',
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Actions */}
-                  <div className="flex items-center justify-end gap-1 pt-3 border-t border-line">
-                    <button onClick={() => toggleActive((o.id || o._id))} className="w-8 h-8 grid place-items-center rounded-lg hover:bg-surface-2 transition-colors text-muted hover:text-ink" title={o.isActive ? 'Pause' : 'Activate'}>
-                      {o.isActive ? <Pause size={14} /> : <Play size={14} />}
-                    </button>
-                    <button onClick={() => { setFormType(o.type); setModal({ mode: 'edit', data: o }); }} className="w-8 h-8 grid place-items-center rounded-lg hover:bg-surface-2 transition-colors text-muted hover:text-ink" title="Edit">
-                      <Edit2 size={14} />
-                    </button>
-                    <button onClick={() => removeOffer((o.id || o._id))} className="w-8 h-8 grid place-items-center rounded-lg hover:bg-surface-2 transition-colors text-muted hover:text-bad" title="Delete">
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                  </div>
-                </div>
-              );
-            })}
+                  );
+                })}
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-      <Pagination 
-        page={page} 
-        setPage={setPage} 
-        limit={limit} 
-        setLimit={setLimit} 
-        totalPages={Math.ceil(filtered.length / limit) || 1} 
-        totalItems={filtered.length} 
-      />
-      </>
+          <Pagination 
+            page={page} 
+            setPage={setPage} 
+            limit={limit} 
+            setLimit={setLimit} 
+            totalPages={Math.ceil(filtered.length / limit) || 1} 
+            totalItems={filtered.length} 
+          />
+        </>
     )}
 
       {/* ══════════════════════════════════════════════ */}
@@ -452,6 +841,73 @@ export default function Offers() {
                   <div>
                     <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-1.5">Description</label>
                     <input name="description" defaultValue={d.description || ''} className="form-input" placeholder="Shown to customers…" />
+                  </div>
+                </div>
+
+                {/* Offer Banner Image */}
+                <div className="border border-line rounded-lg p-4" style={{ background: 'var(--paper)' }}>
+                  <div className="flex items-center justify-between mb-2.5 flex-wrap gap-2">
+                    <label className="text-xs font-bold text-muted uppercase tracking-wider flex items-center gap-1.5">
+                      <ImageIcon size={14} className="text-accent" /> Offer Banner Image (Optional)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={generatingBanner}
+                        onClick={(e) => handleAiSuggestBanner(e.currentTarget.closest('form'))}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 text-white shadow-md hover:brightness-105 active:scale-95 disabled:opacity-60 cursor-pointer"
+                        title="Generate bespoke AI banner artwork for this festival/offer"
+                      >
+                        {generatingBanner ? (
+                          <>
+                            <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                            <span>Creating Artwork...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles size={13} className="animate-pulse" />
+                            <span>✨ AI Generate Banner</span>
+                          </>
+                        )}
+                      </button>
+
+                      {bannerUrl && (
+                        <button
+                          type="button"
+                          onClick={() => { setBannerUrl(''); setBannerFiles([]); }}
+                          className="text-xs text-bad hover:underline font-medium ml-1"
+                        >
+                          Clear
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <ImageUploader
+                    images={bannerFiles.length > 0 ? [] : (bannerUrl ? [bannerUrl] : [])}
+                    onChange={(imgs) => { setBannerUrl(imgs[0] || ''); setBannerFiles([]); }}
+                    newFiles={bannerFiles}
+                    onFilesChange={(files) => {
+                      setBannerFiles(files);
+                      if (files.length === 0 && bannerUrl?.startsWith('blob:')) {
+                        setBannerUrl('');
+                      }
+                    }}
+                    multiple={false}
+                    aspectRatio="16:5"
+                    label="Upload offer banner image"
+                    hint="Wide banner image (16:5 ratio or 1200x400 recommended)"
+                  />
+
+                  <div className="mt-3">
+                    <label className="block text-[11px] font-medium text-muted mb-1">Or enter image URL</label>
+                    <input
+                      type="text"
+                      value={bannerUrl}
+                      onChange={(e) => setBannerUrl(e.target.value)}
+                      placeholder="https://images.unsplash.com/... or https://res.cloudinary.com/..."
+                      className="form-input text-xs"
+                    />
                   </div>
                 </div>
 
@@ -584,9 +1040,9 @@ export default function Offers() {
                 </button>
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setModal(null)} className="btn btn-secondary">Cancel</button>
-                  <button type="submit" className="btn btn-primary">
+                  <button type="submit" disabled={saving} className="btn btn-primary">
                     <CheckCircle2 size={15} />
-                    {modal.mode === 'edit' ? 'Update Offer' : 'Create Offer'}
+                    {saving ? 'Saving...' : modal.mode === 'edit' ? 'Update Offer' : 'Create Offer'}
                   </button>
                 </div>
               </div>

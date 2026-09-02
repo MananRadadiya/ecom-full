@@ -37,6 +37,24 @@ const assign = asyncHandler(async (req, res) => {
   ApiResponse.ok(user, 'Role assigned').send(res);
 });
 
-module.exports = { getAll, getMatrix, getById, create, update, remove, assign };
+const getStaffUsers = asyncHandler(async (req, res) => {
+  const staff = await roleService.getStaffUsers();
+  ApiResponse.ok(staff, 'Staff users retrieved').send(res);
+});
 
+const createStaffUser = asyncHandler(async (req, res) => {
+  const staff = await roleService.createStaffUser(req.body);
+  ApiResponse.created(staff, 'Staff user created').send(res);
+});
 
+module.exports = {
+  getAll,
+  getMatrix,
+  getById,
+  create,
+  update,
+  remove,
+  assign,
+  getStaffUsers,
+  createStaffUser,
+};

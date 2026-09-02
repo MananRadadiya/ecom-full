@@ -39,6 +39,40 @@ export default function Coupons() {
 
   useEffect(() => { fetchCoupons(); }, [fetchCoupons]);
 
+  // Listen for AI-suggested coupon creation
+  useEffect(() => {
+    const handleAiCreate = (e) => {
+      const action = e.detail;
+      if (!action) return;
+      const validTypes = ['percentage', 'flat', 'freeDelivery'];
+      let normalizedType = (action.type || 'percentage').toLowerCase();
+      if (normalizedType === 'fixed') normalizedType = 'flat';
+      if (!validTypes.includes(normalizedType)) normalizedType = 'percentage';
+
+      setFormType(normalizedType);
+      setModal({
+        mode: 'create',
+        data: {
+          code: (action.code || '').toUpperCase(),
+          type: normalizedType,
+          value: action.value || 0,
+          minOrderAmount: action.minOrderAmount || action.minPurchase || 0,
+          maxDiscount: action.maxDiscount || null,
+          maxUsageCount: action.maxUsageCount || null,
+          perUserLimit: action.perUserLimit || 1,
+          startsAt: action.startsAt || action.startDate || new Date().toISOString(),
+          expiresAt: action.expiresAt || action.endDate || '',
+          description: action.description || '',
+          isActive: action.isActive !== false,
+          isFirstOrderOnly: !!action.isFirstOrderOnly,
+        },
+      });
+      toast.success(`✨ AI pre-filled coupon "${action.code || 'NEW'}"!`);
+    };
+    window.addEventListener('ai-create-coupon', handleAiCreate);
+    return () => window.removeEventListener('ai-create-coupon', handleAiCreate);
+  }, []);
+
   const isExpired = (d) => new Date(d) < new Date();
 
   const getStatus = (c) => {

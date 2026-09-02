@@ -7,14 +7,16 @@ const PERMISSION_MODULES = Object.freeze({
   CATEGORIES: 'categories',
   BRANDS: 'brands',
   COUPONS: 'coupons',
+  OFFERS: 'offers',
   BANNERS: 'banners',
   REVIEWS: 'reviews',
   CMS: 'cms',
   REPORTS: 'reports',
   INVENTORY: 'inventory',
-  OFFERS: 'offers',
+  LOGISTICS: 'logistics',
   SETTINGS: 'settings',
   ROLES: 'roles',
+  AUDIT: 'audit',
 });
 
 const PERMISSION_ACTIONS = Object.freeze({
@@ -34,5 +36,3 @@ module.exports = {
   ALL_MODULES,
   ALL_ACTIONS,
 };
-
-

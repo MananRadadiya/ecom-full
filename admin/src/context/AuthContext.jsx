@@ -3,6 +3,15 @@ import apiClient from '../lib/apiClient';
 
 const AuthContext = createContext(null);
 
+function extractUser(res) {
+  if (!res) return null;
+  if (res.data?.user) return res.data.user;
+  if (res.data?.id || res.data?.email) return res.data;
+  if (res.user) return res.user;
+  if (res.id || res.email) return res;
+  return res.data || null;
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -15,7 +24,8 @@ export function AuthProvider({ children }) {
     }
     try {
       const res = await apiClient.get('/auth/me');
-      setUser(res.data?.user || res.data || null);
+      const userData = extractUser(res);
+      setUser(userData);
     } catch {
       setUser(null);
     } finally {
@@ -29,7 +39,7 @@ export function AuthProvider({ children }) {
 
   const login = async (email, password) => {
     const res = await apiClient.post('/auth/login', { email, password });
-    const userData = res.data;
+    const userData = extractUser(res);
     setUser(userData);
     return userData;
   };

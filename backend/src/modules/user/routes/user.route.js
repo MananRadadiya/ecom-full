@@ -2,11 +2,10 @@ const express = require('express');
 const router = express.Router();
 const userController = require('../controllers/user.controller');
 const authenticate = require('../../../common/middleware/authenticate');
-const authorize = require('../../../common/middleware/authorize');
+const authorizePermission = require('../../../common/middleware/authorizePermission');
 const validate = require('../../../common/middleware/validate');
 const { updateProfileSchema, addressSchema, addSavedPaymentSchema } = require('../validators/user.validator');
 const { changePasswordSchema } = require('../../auth/validators/auth.validator');
-const { ROLES } = require('../../../common/constants');
 
 // ─── Customer Profile (Protected) ─────────────────────
 router.get('/profile', authenticate, userController.getProfile);
@@ -29,16 +28,16 @@ router.post('/addresses', authenticate, validate(addressSchema), userController.
 router.put('/addresses/:addressId', authenticate, validate(addressSchema), userController.updateAddress);
 router.delete('/addresses/:addressId', authenticate, userController.removeAddress);
 
-// ─── Admin: Customer Management (Admin Only) ──────────
-router.get('/customers', authenticate, authorize(ROLES.ADMIN), userController.getCustomers);
-router.get('/customers/export', authenticate, authorize(ROLES.ADMIN), userController.exportCustomers);
-router.get('/customers/stats', authenticate, authorize(ROLES.ADMIN), userController.getCustomerStats);
-router.get('/customers/:id', authenticate, authorize(ROLES.ADMIN), userController.getCustomerById);
-router.patch('/customers/:id/toggle-active', authenticate, authorize(ROLES.ADMIN), userController.toggleCustomerActive);
-router.patch('/customers/:id/toggle-blocked', authenticate, authorize(ROLES.ADMIN), userController.toggleCustomerBlocked);
+// ─── Admin: Customer Management (Granular RBAC) ──────────
+router.get('/customers', authenticate, authorizePermission('customers', 'read'), userController.getCustomers);
+router.get('/customers/export', authenticate, authorizePermission('customers', 'read'), userController.exportCustomers);
+router.get('/customers/stats', authenticate, authorizePermission('customers', 'read'), userController.getCustomerStats);
+router.get('/customers/:id', authenticate, authorizePermission('customers', 'read'), userController.getCustomerById);
+router.patch('/customers/:id/toggle-active', authenticate, authorizePermission('customers', 'update'), userController.toggleCustomerActive);
+router.patch('/customers/:id/toggle-blocked', authenticate, authorizePermission('customers', 'update'), userController.toggleCustomerBlocked);
 
-// ─── Admin: Delivery Partners ─────────────────────────
-router.get('/delivery-partners', authenticate, authorize(ROLES.ADMIN), userController.getDeliveryPartners);
-router.post('/delivery-partners', authenticate, authorize(ROLES.ADMIN), userController.addDeliveryPartner);
+// ─── Admin: Delivery Partners (Logistics / Orders RBAC) ──
+router.get('/delivery-partners', authenticate, authorizePermission(['logistics', 'orders'], 'read'), userController.getDeliveryPartners);
+router.post('/delivery-partners', authenticate, authorizePermission('logistics', 'create'), userController.addDeliveryPartner);
 
 module.exports = router;

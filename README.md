@@ -5,13 +5,13 @@ A full-stack grocery e-commerce platform with three applications:
 | Application | Technology | Port | Description |
 |---|---|---|---|
 | **Customer Website** | Next.js 15 (App Router) | 3000 | Customer-facing storefront |
-| **Backend API** | Express.js + MongoDB | 5000 | REST API server |
+| **Backend API** | Express.js 5 + MySQL (mysql2) | 5000 | REST API server |
 | **Admin Dashboard** | React 19 + Vite | 5173 | Administration panel |
 
 ## Prerequisites
 
 - Node.js >= 18.0.0
-- MongoDB >= 6.0 (running locally or MongoDB Atlas)
+- MySQL >= 8.0 (running locally or cloud DB)
 - npm >= 9.0.0
 
 ## Quick Start
@@ -36,13 +36,22 @@ cd admin && npm install
 cp backend/.env.example backend/.env
 
 # Edit with your configuration
-# - MongoDB URI
+# - MySQL Database URI and Credentials
 # - JWT secrets
 # - SMTP settings
 # - Razorpay keys
+# - Cloudinary and Gemini keys
+
+### 3. Initialize Database
+```bash
+# In the backend directory, run migrations to create tables
+npm run migrate
+
+# Optional: Seed with demo data
+npm run seed
 ```
 
-### 3. Start all applications
+### 4. Start all applications
 
 ```bash
 # Terminal 1 - Backend API
@@ -71,6 +80,14 @@ ecommerce-eg/
 ├── docker-compose.yml
 └── README.md
 ```
+
+## Architecture
+
+GroceryHub uses a standard 3-tier e-commerce architecture:
+- **Frontend** (Next.js) handles SEO-friendly customer interactions with SSR/App Router capabilities.
+- **Admin** (Vite+React) handles SPA-based management tools with AI-assisted insights.
+- **Backend** (Express) implements a modular controller-service-model pattern with secure transactions.
+- **Database** (MySQL) uses strict foreign keys, indexing, and `FOR UPDATE` row locks to ensure transaction safety during checkouts and inventory updates.
 
 ## API Documentation
 

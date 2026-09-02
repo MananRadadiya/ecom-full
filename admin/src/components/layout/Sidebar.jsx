@@ -1,4 +1,3 @@
-
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard, Package, ShoppingBag, FolderTree, Tag, Users,
@@ -6,60 +5,62 @@ import {
   FileText, Settings, Shield, ChevronLeft, ChevronRight, History, Truck, Activity,
   X,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { usePermissions } from '../../hooks/usePermissions';
 
-/* ── Navigation structure ── */
+/* ── Navigation structure with permission modules ── */
 const NAV_GROUPS = [
   {
     section: 'Overview',
     items: [
-      { label: 'Dashboard', path: '/', icon: LayoutDashboard },
+      { label: 'Dashboard', path: '/', icon: LayoutDashboard, module: 'dashboard' },
     ],
   },
   {
     section: 'Commerce',
     items: [
-      { label: 'Orders', path: '/orders', icon: Package },
-      { label: 'Products', path: '/products', icon: ShoppingBag },
-      { label: 'Categories', path: '/categories', icon: FolderTree },
-      { label: 'Brands', path: '/brands', icon: Tag },
-      { label: 'Inventory', path: '/inventory', icon: ClipboardList },
+      { label: 'Orders', path: '/orders', icon: Package, module: 'orders' },
+      { label: 'Products', path: '/products', icon: ShoppingBag, module: 'products' },
+      { label: 'Categories', path: '/categories', icon: FolderTree, module: 'categories' },
+      { label: 'Brands', path: '/brands', icon: Tag, module: 'brands' },
+      { label: 'Inventory', path: '/inventory', icon: ClipboardList, module: 'inventory' },
     ],
   },
   {
     section: 'Customers & Growth',
     items: [
-      { label: 'Customers', path: '/customers', icon: Users },
-      { label: 'Coupons', path: '/coupons', icon: Ticket },
-      { label: 'Offers', path: '/offers', icon: Target },
-      { label: 'Reviews', path: '/reviews', icon: Star },
+      { label: 'Customers', path: '/customers', icon: Users, module: 'customers' },
+      { label: 'Coupons', path: '/coupons', icon: Ticket, module: 'coupons' },
+      { label: 'Offers', path: '/offers', icon: Target, module: 'offers' },
+      { label: 'Reviews', path: '/reviews', icon: Star, module: 'reviews' },
     ],
   },
   {
     section: 'Content',
     items: [
-      { label: 'Banners', path: '/banners', icon: Image },
-      { label: 'CMS Pages', path: '/cms', icon: FileText },
+      { label: 'Banners', path: '/banners', icon: Image, module: 'banners' },
+      { label: 'CMS Pages', path: '/cms', icon: FileText, module: 'cms' },
     ],
   },
   {
     section: 'Logistics',
     items: [
-      { label: 'Delivery Partners', path: '/delivery-partners', icon: Truck },
-      { label: 'Delivery Status', path: '/delivery-status', icon: Activity },
+      { label: 'Delivery Partners', path: '/delivery-partners', icon: Truck, module: 'logistics' },
+      { label: 'Delivery Status', path: '/delivery-status', icon: Activity, module: 'logistics' },
     ],
   },
   {
     section: 'Insights',
     items: [
-      { label: 'Reports', path: '/reports/sales', icon: TrendingUp },
+      { label: 'Reports', path: '/reports/sales', icon: TrendingUp, module: 'reports' },
     ],
   },
   {
     section: 'System',
     items: [
-      { label: 'Settings', path: '/settings', icon: Settings },
-      { label: 'Roles', path: '/roles', icon: Shield },
-      { label: 'Audit Log', path: '/audit', icon: History },
+      { label: 'Settings', path: '/settings', icon: Settings, module: 'settings' },
+      { label: 'Roles', path: '/roles', icon: Shield, module: 'roles' },
+      { label: 'Audit Log', path: '/audit', icon: History, module: 'audit' },
     ],
   },
 ];
@@ -76,21 +77,17 @@ function NavItem({ item, collapsed, onNavClick }) {
       onClick={onNavClick}
       className={({ isActive }) =>
         [
-          // Base
           'group/item relative flex items-center rounded-lg',
           'text-[13px] font-medium leading-normal',
           'outline-none focus-visible:ring-2 focus-visible:ring-[#C46B2C]/40',
           'transition-all duration-200 ease-out',
           collapsed ? 'justify-center h-10 w-10 mx-auto' : 'gap-2.5 h-10 px-3',
-          // States
           isActive
             ? [
-              // ─ Floating pill: warm ivory bg, espresso text, subtle elevation ─
               'bg-[#FAF7F2] text-[#241B16]',
               'shadow-nav-active',
             ].join(' ')
             : [
-              // ─ Inactive: fully white ─
               'text-white',
               'hover:bg-white/[0.08]',
             ].join(' '),
@@ -99,7 +96,6 @@ function NavItem({ item, collapsed, onNavClick }) {
     >
       {({ isActive }) => (
         <>
-          {/* Bronze accent indicator — active only, expanded only */}
           {isActive && !collapsed && (
             <span
               className="absolute -left-3 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-r-full"
@@ -107,7 +103,6 @@ function NavItem({ item, collapsed, onNavClick }) {
             />
           )}
 
-          {/* Icon */}
           <span
             className={[
               'grid shrink-0 place-items-center transition-colors duration-200',
@@ -118,12 +113,10 @@ function NavItem({ item, collapsed, onNavClick }) {
             <Icon size={collapsed ? 18 : 16} strokeWidth={isActive ? 2 : 1.6} />
           </span>
 
-          {/* Label */}
           {!collapsed && (
             <span className="truncate tracking-[-0.01em]">{label}</span>
           )}
 
-          {/* Tooltip — collapsed only */}
           {collapsed && (
             <span
               role="tooltip"
@@ -150,12 +143,20 @@ function NavItem({ item, collapsed, onNavClick }) {
 
 /* ── Sidebar ── */
 export default function Sidebar({ collapsed, onToggle, isMobile, mobileOpen, onMobileClose }) {
-  const user = { name: 'Admin User', role: 'Administrator', email: 'admin@groceryhub.in' };
+  const { user } = useAuth();
+  const { can, isSuperAdmin, roleName } = usePermissions();
 
-  // On mobile: never show collapsed version inside the drawer
   const isCollapsed = isMobile ? false : collapsed;
 
-  // The sidebar content (shared between mobile and desktop)
+  // Dynamically filter navigation groups strictly based on active role permissions
+  const filteredGroups = NAV_GROUPS.map((group) => {
+    const visibleItems = group.items.filter((it) => {
+      if (isSuperAdmin) return true;
+      return can(it.module, 'read') || can(it.module, 'update') || can(it.module, 'create');
+    });
+    return { ...group, items: visibleItems };
+  }).filter((group) => group.items.length > 0);
+
   const sidebarContent = (
     <>
       {/* ─── Brand header ─── */}
@@ -181,10 +182,7 @@ export default function Sidebar({ collapsed, onToggle, isMobile, mobileOpen, onM
           </button>
         ) : (
           <>
-            {/* Brand mark — cream badge with espresso "G" + bronze dot */}
-            <div
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl overflow-hidden"
-            >
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl overflow-hidden">
               <img src="/favicon-copy.png" alt="Logo" className="w-full h-full object-contain" />
             </div>
             <div className="ml-3 min-w-0 flex-1">
@@ -195,7 +193,6 @@ export default function Sidebar({ collapsed, onToggle, isMobile, mobileOpen, onM
                 >
                   GroceryHub
                 </span>
-                {/* Bronze dot — brand signature */}
                 <span
                   className="h-[5px] w-[5px] rounded-full shrink-0"
                   style={{ background: '#C46B2C' }}
@@ -238,11 +235,10 @@ export default function Sidebar({ collapsed, onToggle, isMobile, mobileOpen, onM
       {/* ─── Subtle divider ─── */}
       <div className="mx-4 h-px" style={{ background: 'rgba(255,253,252,0.06)' }} />
 
-      {/* ─── Navigation ─── */}
+      {/* ─── Dynamic Navigation ─── */}
       <nav className="no-scrollbar flex-1 overflow-y-auto px-3 py-4">
-        {NAV_GROUPS.map((group, i) => (
+        {filteredGroups.map((group, i) => (
           <div key={group.section} className={i === 0 ? '' : 'mt-6'}>
-            {/* Section label — luxury editorial style */}
             {!isCollapsed ? (
               <div
                 className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.14em]"
@@ -251,7 +247,6 @@ export default function Sidebar({ collapsed, onToggle, isMobile, mobileOpen, onM
                 {group.section}
               </div>
             ) : (
-              /* Collapsed: subtle dot separator between groups */
               i > 0 && (
                 <div className="flex justify-center mb-3 mt-1">
                   <span
@@ -273,7 +268,7 @@ export default function Sidebar({ collapsed, onToggle, isMobile, mobileOpen, onM
       {/* ─── Subtle divider ─── */}
       <div className="mx-4 h-px" style={{ background: 'rgba(255,253,252,0.06)' }} />
 
-      {/* ─── User identity ─── */}
+      {/* ─── User identity with live dynamic role badge ─── */}
       <div className={['shrink-0 p-3', isCollapsed ? 'flex justify-center' : ''].join(' ')}>
         <div
           className={[
@@ -282,27 +277,25 @@ export default function Sidebar({ collapsed, onToggle, isMobile, mobileOpen, onM
             'hover:bg-white/[0.04]',
           ].join(' ')}
         >
-          {/* Avatar — warm cream with espresso initial */}
           <span
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg
-                       text-[12px] font-bold"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[12px] font-bold"
             style={{ background: 'rgba(255,253,252,0.10)', color: '#E8DED2' }}
           >
             {user?.name?.[0]?.toUpperCase() || 'A'}
           </span>
           {!isCollapsed && (
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div
-                className="truncate text-[13px] font-semibold"
+                className="truncate text-[13px] font-semibold flex items-center justify-between gap-1"
                 style={{ color: 'rgba(255,253,252,0.85)' }}
               >
-                {user?.name || 'Admin'}
+                <span className="truncate">{user?.name || 'Admin User'}</span>
               </div>
               <div
-                className="truncate text-[11px]"
-                style={{ color: 'rgba(255,255,255,0.6)' }}
+                className="truncate text-[11px] font-medium"
+                style={{ color: '#C46B2C' }}
               >
-                {user?.email}
+                {roleName}
               </div>
             </div>
           )}
@@ -311,11 +304,9 @@ export default function Sidebar({ collapsed, onToggle, isMobile, mobileOpen, onM
     </>
   );
 
-  // ── Mobile: overlay drawer ──
   if (isMobile) {
     return (
       <>
-        {/* Backdrop */}
         <div
           className={[
             'fixed inset-0 z-40 transition-opacity duration-300',
@@ -324,7 +315,6 @@ export default function Sidebar({ collapsed, onToggle, isMobile, mobileOpen, onM
           style={{ background: 'rgba(36,27,22,0.45)' }}
           onClick={onMobileClose}
         />
-        {/* Drawer */}
         <aside
           style={{ background: '#2B221D' }}
           className={[
@@ -340,7 +330,6 @@ export default function Sidebar({ collapsed, onToggle, isMobile, mobileOpen, onM
     );
   }
 
-  // ── Desktop: sticky sidebar ──
   return (
     <aside
       style={{ background: '#2B221D' }}

@@ -1,15 +1,34 @@
 const nextJest = require('next/jest');
 
-const createJestConfig = nextJest({
-  // Provide the path to your Next.js app to load next.config.js and .env files in your test environment
-  dir: './',
-});
+const createJestConfig = nextJest({ dir: './' });
 
-// Add any custom config to be passed to Jest
 const customJestConfig = {
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   testEnvironment: 'jest-environment-jsdom',
+  // Exclude .next build output and e2e playwright specs
+  modulePathIgnorePatterns: ['<rootDir>/.next/'],
+  testPathIgnorePatterns: ['<rootDir>/node_modules/', '<rootDir>/.next/', '<rootDir>/e2e/'],
+  // Ensure src/ is in the module resolution roots
+  modulePaths: ['<rootDir>'],
+  moduleNameMapper: {
+    '^@/(.*)$': '<rootDir>/src/$1',
+  },
 };
 
-// createJestConfig is exported this way to ensure that next/jest can load the Next.js config which is async
-module.exports = createJestConfig(customJestConfig);
+// Async wrapper: merges our config ON TOP of next/jest's generated config
+// so our moduleNameMapper entries take priority over next/jest defaults.
+async function jestConfig() {
+  const nextConfig = await createJestConfig(customJestConfig)();
+  return {
+    ...nextConfig,
+    moduleNameMapper: {
+      // Our @/ alias first, then next/jest's mappers (CSS modules, images, etc.)
+      ...customJestConfig.moduleNameMapper,
+      ...nextConfig.moduleNameMapper,
+    },
+    testPathIgnorePatterns: customJestConfig.testPathIgnorePatterns,
+    modulePathIgnorePatterns: customJestConfig.modulePathIgnorePatterns,
+  };
+}
+
+module.exports = jestConfig;

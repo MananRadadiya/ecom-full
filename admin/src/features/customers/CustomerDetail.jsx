@@ -8,6 +8,7 @@ import {
 import apiClient from '../../lib/apiClient';
 import toast from 'react-hot-toast';
 import { useConfirm } from '../../context/ConfirmContext';
+import { usePermissions } from '../../hooks/usePermissions';
 
 const inr = (n) => `₹${(n ?? 0).toLocaleString('en-IN')}`;
 
@@ -88,6 +89,8 @@ export default function CustomerDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const confirm = useConfirm();
+  const { can } = usePermissions();
+  const canUpdate = can('customers', 'update');
 
   const [customer, setCustomer] = useState(null);
   const [orders, setOrders] = useState([]);
@@ -209,24 +212,26 @@ export default function CustomerDetail() {
               <ArrowLeft size={16} />
               <span className="hidden sm:inline">Customers</span>
             </Link>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={toggleStatus}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white text-sm font-medium transition-all duration-200"
-              >
-                {c.status === 'active' ? <UserX size={15} /> : <UserCheck size={15} />}
-                <span className="hidden sm:inline">{c.status === 'active' ? 'Deactivate' : 'Activate'}</span>
-              </button>
-              <button
-                onClick={toggleBlock}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg backdrop-blur-sm text-sm font-medium transition-all duration-200 ${
-                  c.isBlocked ? 'bg-white/15 hover:bg-white/25 text-white' : 'bg-red-500/30 hover:bg-red-500/50 text-white'
-                }`}
-              >
-                {c.isBlocked ? <Shield size={15} /> : <ShieldOff size={15} />}
-                <span className="hidden sm:inline">{c.isBlocked ? 'Unblock' : 'Block'}</span>
-              </button>
-            </div>
+            {canUpdate && (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={toggleStatus}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white text-sm font-medium transition-all duration-200"
+                >
+                  {c.status === 'active' ? <UserX size={15} /> : <UserCheck size={15} />}
+                  <span className="hidden sm:inline">{c.status === 'active' ? 'Deactivate' : 'Activate'}</span>
+                </button>
+                <button
+                  onClick={toggleBlock}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg backdrop-blur-sm text-sm font-medium transition-all duration-200 ${
+                    c.isBlocked ? 'bg-white/15 hover:bg-white/25 text-white' : 'bg-red-500/30 hover:bg-red-500/50 text-white'
+                  }`}
+                >
+                  {c.isBlocked ? <Shield size={15} /> : <ShieldOff size={15} />}
+                  <span className="hidden sm:inline">{c.isBlocked ? 'Unblock' : 'Block'}</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Profile row */}

@@ -4,10 +4,11 @@ import {
   Package, MapPin, CreditCard, User, Phone, Mail, Printer, Truck,
   MessageSquare, ArrowLeft, ArrowRight, RotateCcw, X, Clock, Copy,
   ChevronRight, CheckCircle, IndianRupee, Calendar, ShoppingBag,
-  ExternalLink, Hash, Banknote,
+  ExternalLink, Hash, Banknote, FileText,
 } from 'lucide-react';
 import apiClient from '../../lib/apiClient';
 import toast from 'react-hot-toast';
+import { generateInvoicePdf } from '../../lib/generateInvoicePdf';
 import { useConfirm } from '../../context/ConfirmContext';
 import StatusTimeline from '../../components/ui/StatusTimeline';
 import NoImage from '../../components/ui/NoImage';
@@ -61,6 +62,8 @@ export default function OrderDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const confirm = useConfirm();
+  const { can } = usePermissions();
+  const canUpdate = can('orders', 'update');
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [deliveryPartners, setDeliveryPartners] = useState([]);
@@ -78,6 +81,7 @@ export default function OrderDetail() {
   };
 
   const fetchDeliveryPartners = async () => {
+    if (!canUpdate && !can('logistics', 'read')) return;
     try {
       const res = await apiClient.get('/users/delivery-partners', { limit: 100 });
       setDeliveryPartners(res.data?.filter(p => p.status === 'active') || []);
@@ -87,7 +91,7 @@ export default function OrderDetail() {
   useEffect(() => {
     fetchOrder();
     fetchDeliveryPartners();
-  }, [id]);
+  }, [id, canUpdate]);
 
   const updateStatus = async (status) => {
     if (status === 'outForDelivery' && !order.deliveryAgent) {
@@ -200,25 +204,35 @@ export default function OrderDetail() {
               <span className="hidden sm:inline">Orders</span>
             </Link>
             <div className="flex items-center gap-2 flex-wrap justify-end">
-              {PREV_STATUS[order.status] && (
+              {canUpdate && PREV_STATUS[order.status] && (
                 <button onClick={() => revertStatus(PREV_STATUS[order.status])} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white text-sm font-medium transition-all duration-200">
                   <RotateCcw size={15} /> <span className="hidden sm:inline">Revert</span>
                 </button>
               )}
-              {['pending', 'confirmed', 'packed'].includes(order.status) && (
+              {canUpdate && ['pending', 'confirmed', 'packed'].includes(order.status) && (
                 <button onClick={cancelOrder} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-500/30 hover:bg-red-500/50 backdrop-blur-sm text-white text-sm font-medium transition-all duration-200">
                   <X size={15} /> <span className="hidden sm:inline">Cancel</span>
                 </button>
               )}
-              {['packed', 'outForDelivery'].includes(order.status) && (
+              {canUpdate && ['packed', 'outForDelivery'].includes(order.status) && (
                 <button onClick={() => assignAgent()} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white text-sm font-medium transition-all duration-200">
                   <Truck size={15} /> <span className="hidden sm:inline">Assign Agent</span>
                 </button>
               )}
+              <button onClick={() => {
+                try {
+                  generateInvoicePdf(order);
+                  toast.success('Tax Invoice PDF downloaded!');
+                } catch (err) {
+                  toast.error('Failed to generate invoice');
+                }
+              }} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white text-sm font-medium transition-all duration-200">
+                <FileText size={15} /> <span className="hidden sm:inline">Tax Invoice</span>
+              </button>
               <button onClick={printInvoice} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white text-sm font-medium transition-all duration-200">
                 <Printer size={15} /> <span className="hidden sm:inline">Packing Slip</span>
               </button>
-              {NEXT_STATUS[order.status] && (
+              {canUpdate && NEXT_STATUS[order.status] && (
                 <button onClick={() => updateStatus(NEXT_STATUS[order.status])} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-white text-ink text-sm font-bold shadow-md hover:shadow-lg transition-all duration-200">
                   Mark {STATUS_LABEL[NEXT_STATUS[order.status]] || NEXT_STATUS[order.status]} <ArrowRight size={15} />
                 </button>

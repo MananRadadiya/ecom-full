@@ -58,8 +58,11 @@ if (env.NODE_ENV === 'development') {
   app.use(morgan('combined', { stream: morganStream }));
 }
 
-// ─── Static Files (uploads) ──────────────────────────
+// ─── Static Files (uploads & email previews) ──────────────────────────
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+if (env.NODE_ENV === 'development') {
+  app.use('/email-previews', express.static(path.join(__dirname, 'email_previews')));
+}
 
 // ─── Health Check ─────────────────────────────────────
 app.get('/api/health', async (req, res) => {

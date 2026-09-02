@@ -104,6 +104,36 @@ class AuthService {
     // Strip sensitive fields
     const { password: _pw, refresh_token: _rt, otp: _otp, ...userData } = user;
 
+    // Attach dynamic adminRole for admin & super_admin accounts
+    if (user.role === 'admin' || user.role === 'super_admin') {
+      if (user.role === 'super_admin' || !user.admin_role_id) {
+        userData.adminRole = {
+          id: user.admin_role_id || 1,
+          name: user.role === 'super_admin' ? 'Super Admin' : 'Administrator',
+          isSuperAdmin: true,
+          isSystem: true,
+          permissions: [],
+        };
+      } else {
+        const [roleRows] = await pool.query('SELECT * FROM roles WHERE id = ?', [user.admin_role_id]);
+        if (roleRows[0]) {
+          const [permRows] = await pool.query('SELECT module, actions FROM role_permissions WHERE role_id = ?', [user.admin_role_id]);
+          const permissions = permRows.map(p => ({
+            module: p.module,
+            actions: typeof p.actions === 'string' ? JSON.parse(p.actions) : p.actions,
+          }));
+          userData.adminRole = {
+            id: roleRows[0].id,
+            name: roleRows[0].name,
+            description: roleRows[0].description,
+            isSuperAdmin: !!roleRows[0].is_super_admin,
+            isSystem: !!roleRows[0].is_system,
+            permissions,
+          };
+        }
+      }
+    }
+
     return { user: userData, accessToken, refreshToken, rememberMe };
   }
 

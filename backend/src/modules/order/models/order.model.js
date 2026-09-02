@@ -155,7 +155,7 @@ class OrderRepository {
 
   // ─── Find by internal ID ────────────────────────
   async findById(id, conn = null) {
-    const [rows] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+    const [rows] = await (conn || pool).query(
       `SELECT o.*, u.name AS user_name, u.email AS user_email, u.mobile AS user_mobile
        FROM orders o
        LEFT JOIN users u ON o.user_id = u.id
@@ -174,14 +174,14 @@ class OrderRepository {
     const params = [orderId];
     if (userId) { query += ' AND o.user_id = ?'; params.push(userId); }
 
-    const [rows] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(query, params);
+    const [rows] = await pool.query(query, params);
     const order = this._shapeOrder(rows[0]);
     return this._attachChildren(order);
   }
 
   // ─── Find by internal ID + user ownership ───────
   async findByIdForUser(id, userId) {
-    const [rows] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+    const [rows] = await pool.query(
       `SELECT o.*, u.name AS user_name, u.email AS user_email, u.mobile AS user_mobile
        FROM orders o
        LEFT JOIN users u ON o.user_id = u.id
@@ -194,7 +194,7 @@ class OrderRepository {
 
   // ─── Check if Razorpay payment ID already exists ─
   async findByRazorpayPaymentId(razorpayPaymentId) {
-    const [rows] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+    const [rows] = await pool.query(
       'SELECT id, order_id, payment_status FROM orders WHERE razorpay_payment_id = ?',
       [razorpayPaymentId]
     );
@@ -218,11 +218,11 @@ class OrderRepository {
     const params = [userId];
     if (status) { where += ' AND o.status = ?'; params.push(status); }
 
-    const [rows] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+    const [rows] = await pool.query(
       `SELECT o.* FROM orders o WHERE ${where} ORDER BY o.created_at DESC LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
-    const [countResult] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+    const [countResult] = await pool.query(
       `SELECT COUNT(*) AS total FROM orders o WHERE ${where}`,
       params
     );
@@ -249,7 +249,7 @@ class OrderRepository {
       params.push(`%${search}%`, `%${search}%`, `%${search}%`); 
     }
 
-    const [rows] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+    const [rows] = await pool.query(
       `SELECT o.*, u.name AS user_name, u.email AS user_email, u.mobile AS user_mobile
        FROM orders o
        LEFT JOIN users u ON o.user_id = u.id
@@ -258,7 +258,7 @@ class OrderRepository {
        LIMIT ? OFFSET ?`,
       [...params, limit, offset]
     );
-    const [countResult] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+    const [countResult] = await pool.query(
       `SELECT COUNT(*) AS total FROM orders o LEFT JOIN users u ON o.user_id = u.id WHERE ${where}`,
       params
     );
@@ -271,7 +271,7 @@ class OrderRepository {
 
     // Attach item counts for list views
     for (const o of orders) {
-      const [items] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+      const [items] = await pool.query(
         'SELECT COUNT(*) AS cnt FROM order_items WHERE order_id = ?',
         [o.id]
       );
@@ -292,12 +292,12 @@ class OrderRepository {
     }
     if (sets.length === 0) return;
     params.push(id);
-    await (typeof conn !== 'undefined' && conn ? conn : pool).query(`UPDATE orders SET ${sets.join(', ')} WHERE id = ?`, params);
+    await pool.query(`UPDATE orders SET ${sets.join(', ')} WHERE id = ?`, params);
   }
 
   // ─── Add timeline entry ──────────────────────────
   async addTimeline(orderId, status, message, updatedBy = null) {
-    await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+    await pool.query(
       'INSERT INTO order_timeline (order_id, status, message, updated_by) VALUES (?, ?, ?, ?)',
       [orderId, status, message || `Order ${status}`, updatedBy]
     );
@@ -305,7 +305,7 @@ class OrderRepository {
 
   // ─── Pipeline counts ────────────────────────────
   async countByStatus(conn = null) {
-    const [rows] = await (typeof conn !== 'undefined' && conn ? conn : pool).query(
+    const [rows] = await (conn || pool).query(
       'SELECT status, COUNT(*) AS count FROM orders GROUP BY status'
     );
     const result = {};

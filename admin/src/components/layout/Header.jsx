@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { Menu, Search, Bell, LogOut, Clock, ArrowUpLeft, Package, ShoppingBag, Users, X } from 'lucide-react';
 import { useAdminSearch } from '../../hooks/useAdminSearch';
 import { useAuth } from '../../context/AuthContext';
+import { usePermissions } from '../../hooks/usePermissions';
 
 export default function Header({ collapsed, onToggleSidebar }) {
   const { user, logout } = useAuth();
+  const { roleName } = usePermissions();
   const navigate = useNavigate();
   const [searchOpen, setSearchOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -117,7 +119,9 @@ export default function Header({ collapsed, onToggleSidebar }) {
               <div className="text-sm font-semibold" style={{ color: 'var(--ink)' }}>
                 {user?.name || 'Admin'}
               </div>
-              <div className="text-[13px]" style={{ color: 'var(--muted)' }}>Administrator</div>
+              <div className="text-[12px] font-medium" style={{ color: '#C46B2C' }}>
+                {roleName}
+              </div>
             </div>
             <button
               onClick={logout}

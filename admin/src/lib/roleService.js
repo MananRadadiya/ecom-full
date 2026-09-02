@@ -1,10 +1,8 @@
 import apiClient from '../lib/apiClient';
 
 /**
- * Admin services for roles + audit log.
- * PLACE AT: admin/src/lib/roleService.js
+ * Admin services for roles, permissions, staff, and audit log.
  */
-
 export const roleService = {
   list: () => apiClient.get('/roles'),
   matrix: () => apiClient.get('/roles/matrix'),
@@ -13,6 +11,8 @@ export const roleService = {
   update: (id, body) => apiClient.put(`/roles/${id}`, body),
   remove: (id) => apiClient.delete(`/roles/${id}`),
   assign: (userId, roleId) => apiClient.post('/roles/assign', { userId, roleId }),
+  staffList: () => apiClient.get('/roles/staff'),
+  createStaff: (body) => apiClient.post('/roles/staff', body),
 };
 
 export const auditService = {
@@ -20,5 +20,3 @@ export const auditService = {
 };
 
 export default roleService;
-
-

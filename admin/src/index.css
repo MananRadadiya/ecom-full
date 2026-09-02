@@ -412,6 +412,260 @@
     background: var(--line);
   }
   .pipeline-step:last-child::after { display: none; }
+
+  /* ═══════════════════════════════════════════════════════════
+     PREMIUM AI PANEL SYSTEM
+     ═══════════════════════════════════════════════════════════ */
+
+  /* ── Floating AI FAB — Fixed bottom-right ── */
+  .ai-fab {
+    @apply fixed z-40 grid place-items-center rounded-full cursor-pointer;
+    bottom: 28px;
+    right: 28px;
+    width: 56px;
+    height: 56px;
+    background: linear-gradient(135deg, #A85A24, #C46B2C, #E58643);
+    background-size: 200% 200%;
+    animation: aiGradientShift 3s ease infinite;
+    box-shadow: 
+      0 4px 20px -4px rgba(196, 107, 44, 0.5),
+      0 8px 32px -8px rgba(196, 107, 44, 0.3);
+    border: none;
+    transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .ai-fab:hover {
+    transform: scale(1.08) translateY(-2px);
+    box-shadow: 
+      0 6px 28px -4px rgba(196, 107, 44, 0.6),
+      0 12px 40px -8px rgba(196, 107, 44, 0.35);
+  }
+  .ai-fab:active {
+    transform: scale(0.95);
+  }
+  .ai-fab-ping {
+    @apply absolute inset-0 rounded-full;
+    background: linear-gradient(135deg, #A85A24, #E58643);
+    animation: aiFabPing 2.5s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+  .ai-fab-glow {
+    @apply absolute inset-0 rounded-full;
+    background: radial-gradient(circle, rgba(255,255,255,0.2) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .ai-fab:hover .ai-fab-glow { opacity: 1; }
+
+  /* ── AI Backdrop — Covers everything including top nav ── */
+  .ai-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    background: rgba(36, 27, 22, 0.45);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    animation: aiBackdropIn 0.25s ease both;
+  }
+  .ai-backdrop-closing {
+    animation: aiBackdropOut 0.25s ease both;
+  }
+
+  /* ── AI Modal Wrapper — Centers the modal ── */
+  .ai-modal-wrapper {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    pointer-events: none;
+    animation: aiModalIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .ai-modal-closing {
+    animation: aiModalOut 0.22s cubic-bezier(0.55, 0, 1, 0.45) both;
+  }
+
+  /* ── AI Modal — Centered popup ── */
+  .ai-modal {
+    @apply flex flex-col;
+    width: 520px;
+    max-width: 100%;
+    max-height: 80vh;
+    background: var(--paper);
+    border-radius: 20px;
+    border: 1px solid var(--line);
+    box-shadow: 
+      0 24px 80px -12px rgba(36, 27, 22, 0.25),
+      0 8px 24px -8px rgba(36, 27, 22, 0.12),
+      0 0 0 1px rgba(36, 27, 22, 0.04);
+    overflow: hidden;
+    pointer-events: all;
+  }
+
+  /* ── Panel Header ── */
+  .ai-panel-header {
+    @apply flex items-center justify-between shrink-0 px-5 py-3.5;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, var(--paper) 0%, var(--surface-2) 100%);
+  }
+
+  /* ── Animated Logo ── */
+  .ai-panel-logo {
+    @apply relative w-9 h-9 rounded-xl grid place-items-center;
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+    box-shadow: 0 4px 16px -4px rgba(196, 107, 44, 0.4);
+  }
+  .ai-panel-logo::before {
+    content: '';
+    @apply absolute inset-[-2px] rounded-xl;
+    background: conic-gradient(from 0deg, #7c3aed, #d946ef, #ec4899, #d946ef, #7c3aed);
+    animation: aiLogoSpin 4s linear infinite;
+    z-index: -1;
+    opacity: 0.6;
+    filter: blur(3px);
+  }
+  .ai-panel-logo-inner {
+    @apply w-full h-full rounded-xl grid place-items-center;
+    background: linear-gradient(135deg, #7c3aed, #a855f7);
+  }
+
+  /* ── Panel Body ── */
+  .ai-panel-body {
+    @apply flex-1 overflow-y-auto px-4 py-4;
+    background: linear-gradient(180deg, var(--surface-2) 0%, var(--paper) 40%);
+  }
+
+  /* ── Welcome Icon ── */
+  .ai-welcome-icon {
+    @apply w-16 h-16 rounded-2xl grid place-items-center;
+    background: linear-gradient(135deg, rgba(196, 107, 44, 0.08), rgba(217, 70, 239, 0.08));
+    border: 1px solid rgba(196, 107, 44, 0.12);
+    animation: aiWelcomePulse 2.5s ease-in-out infinite;
+  }
+
+  /* ── Suggestion Cards ── */
+  .ai-suggestion-card {
+    @apply flex items-start gap-2.5 p-3 rounded-xl border transition-all duration-200;
+    border-color: var(--line);
+    background: var(--paper);
+    animation: aiSuggestionRise 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .ai-suggestion-card:hover {
+    border-color: rgba(196, 107, 44, 0.3);
+    background: rgba(196, 107, 44, 0.03);
+    box-shadow: 0 4px 16px -4px rgba(196, 107, 44, 0.12);
+    transform: translateY(-2px);
+  }
+  .ai-suggestion-icon {
+    @apply w-7 h-7 rounded-lg grid place-items-center shrink-0;
+    box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.15);
+  }
+
+  /* ── Chat Messages ── */
+  .ai-message {
+    @apply flex gap-2.5 mb-3;
+    animation: aiMessageIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .ai-message-user { @apply flex-row-reverse; }
+  .ai-message-ai { @apply flex-row; }
+
+  .ai-message-avatar {
+    @apply w-7 h-7 rounded-lg shrink-0 grid place-items-center mt-0.5;
+    background: linear-gradient(135deg, rgba(196, 107, 44, 0.1), rgba(217, 70, 239, 0.1));
+    border: 1px solid rgba(196, 107, 44, 0.15);
+  }
+  .ai-message-avatar-user {
+    @apply w-7 h-7 rounded-lg shrink-0 grid place-items-center mt-0.5;
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  .ai-message-bubble {
+    @apply relative px-3.5 py-2.5 max-w-[85%];
+  }
+  .ai-bubble-user {
+    @apply rounded-2xl rounded-tr-md;
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .ai-bubble-ai {
+    @apply rounded-2xl rounded-tl-md;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    box-shadow: 0 1px 4px -1px rgba(36, 27, 22, 0.06);
+  }
+  .ai-bubble-error {
+    border-color: rgba(239, 68, 68, 0.2);
+    background: rgba(239, 68, 68, 0.03);
+  }
+
+  .ai-message-time {
+    @apply block text-[10px] mt-1.5 opacity-50;
+  }
+
+  /* ── Typing Dots ── */
+  .ai-typing-bubble {
+    @apply flex items-center gap-0 py-3 px-4;
+  }
+  .ai-typing-dots {
+    @apply flex items-center gap-1;
+  }
+  .ai-typing-dots span {
+    @apply w-2 h-2 rounded-full;
+    background: var(--muted);
+    animation: aiTypingDot 1.4s infinite ease-in-out both;
+  }
+  .ai-typing-dots span:nth-child(1) { animation-delay: 0s; }
+  .ai-typing-dots span:nth-child(2) { animation-delay: 0.16s; }
+  .ai-typing-dots span:nth-child(3) { animation-delay: 0.32s; }
+
+  /* ── Input Area ── */
+  .ai-panel-input-area {
+    @apply shrink-0 px-4 pt-3 pb-4;
+    border-top: 1px solid var(--line);
+    background: var(--paper);
+  }
+  .ai-input-wrapper {
+    @apply flex items-center gap-2 rounded-xl px-3.5;
+    background: var(--surface-2);
+    border: 1.5px solid var(--line);
+    transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ai-input-wrapper:focus-within {
+    border-color: #8b5cf6;
+    box-shadow: 0 0 0 3px rgba(196, 107, 44, 0.1), 0 2px 8px -2px rgba(196, 107, 44, 0.15);
+    background: var(--paper);
+  }
+  .ai-input {
+    @apply flex-1 h-11 bg-transparent border-none outline-none text-[13px] font-medium;
+    color: var(--ink);
+  }
+  .ai-input::placeholder {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .ai-input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .ai-send-btn {
+    @apply w-8 h-8 rounded-lg grid place-items-center shrink-0 transition-all duration-200;
+    background: linear-gradient(135deg, #A85A24, #C46B2C);
+    color: white;
+    box-shadow: 0 2px 8px -2px rgba(196, 107, 44, 0.3);
+  }
+  .ai-send-btn:hover:not(:disabled) {
+    box-shadow: 0 4px 16px -2px rgba(196, 107, 44, 0.4);
+    transform: scale(1.05);
+  }
+  .ai-send-btn:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+  .ai-send-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
 }
 
 @layer utilities {
@@ -469,6 +723,52 @@
 @keyframes highlightFade {
   0%, 75% { background-color: rgba(196, 107, 44, 0.2); color: var(--accent); }
   100% { background-color: transparent; color: inherit; }
+}
+
+/* ── AI Panel Animations ── */
+@keyframes aiBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes aiBackdropOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes aiModalIn {
+  from { opacity: 0; transform: scale(0.92) translateY(12px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes aiFabPing {
+  0% { transform: scale(1); opacity: 0.6; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+@keyframes aiModalOut {
+  from { opacity: 1; transform: scale(1) translateY(0); }
+  to { opacity: 0; transform: scale(0.95) translateY(8px); }
+}
+@keyframes aiGradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes aiLogoSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes aiWelcomePulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(196, 107, 44, 0.15); }
+  50% { transform: scale(1.03); box-shadow: 0 0 0 8px rgba(196, 107, 44, 0); }
+}
+@keyframes aiSuggestionRise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes aiMessageIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes aiTypingDot {
+  0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+  40% { transform: scale(1); opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

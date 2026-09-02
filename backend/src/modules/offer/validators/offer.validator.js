@@ -11,7 +11,7 @@ const baseSchema = z.object({
   type: z.enum(OFFER_TYPE_VALUES),
   title: z.string().min(2).max(150),
   description: z.string().max(500).optional(),
-  image: z.string().url().optional().or(z.literal('')).nullable().optional(),
+  image: z.string().max(2000).optional().or(z.literal('')).nullable().optional(),
 
   discountType: z.enum(['percentage', 'flat']).optional().default('percentage'),
   discountValue: z.coerce.number().min(0).optional().default(0),

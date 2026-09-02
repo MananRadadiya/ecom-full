@@ -10,8 +10,11 @@ const { createRoleSchema, updateRoleSchema, assignRoleSchema } = require('../val
 const M = PERMISSION_MODULES.ROLES;
 const A = PERMISSION_ACTIONS;
 
-// Managing roles requires the 'roles' permission. Legacy admins (no adminRole) pass
-// as implicit super admins, so existing admin accounts keep working unchanged.
+// Staff management routes (before /:id to avoid param conflict)
+router.get('/staff', authenticate, authorizePermission(M, A.READ), c.getStaffUsers);
+router.post('/staff', authenticate, authorizePermission(M, A.CREATE), c.createStaffUser);
+
+// Matrix & Roles routes
 router.get('/', authenticate, authorizePermission(M, A.READ), c.getAll);
 router.get('/matrix', authenticate, authorizePermission(M, A.READ), c.getMatrix);
 router.get('/:id', authenticate, authorizePermission(M, A.READ), c.getById);
@@ -21,5 +24,3 @@ router.post('/assign', authenticate, authorizePermission(M, A.UPDATE), validate(
 router.delete('/:id', authenticate, authorizePermission(M, A.DELETE), c.remove);
 
 module.exports = router;
-
-

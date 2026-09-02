@@ -1,15 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Chart from 'react-apexcharts';
 import {
   Package, IndianRupee, Users, ShoppingBag, Clock, AlertTriangle,
   TrendingUp, ArrowUpRight, ArrowDownRight, Eye, ChevronRight,
-  Calendar, Zap, Target, Flame, BarChart3, RefreshCw,
+  Calendar, Zap, Target, Flame, BarChart3, RefreshCw
 } from 'lucide-react';
 import apiClient from '../../lib/apiClient';
 import reportService from '../../lib/reportService';
 import toast from 'react-hot-toast';
 import { DatePicker } from '../../components/ui/date-picker';
 import { useNavigate } from 'react-router-dom';
+import { useAiAssistant } from '../../context/AiAssistantContext';
 
 const inr = (n) => `\u20B9${Number(n ?? 0).toLocaleString('en-IN')}`;
 
@@ -83,6 +84,9 @@ export default function Dashboard() {
   const [lastUpdated, setLastUpdated] = useState(null);
   const [lowStockPage, setLowStockPage] = useState(0);
 
+  /* Register dashboard data with the global AI assistant */
+  const { registerPageData } = useAiAssistant();
+
   const load = async () => {
     setLoading(true);
     setError('');
@@ -107,6 +111,31 @@ export default function Dashboard() {
   };
 
   useEffect(() => { load(); }, [from, to]);
+
+  const dateRangeLabel = (() => {
+    if (!from || !to) return 'All time';
+    const f = new Date(from), t = new Date(to);
+    const sameYear = f.getFullYear() === t.getFullYear();
+    const fmtFrom = f.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
+    const fmtTo = t.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    if (from === to) return fmtTo;
+    return `${fmtFrom} \u2013 ${fmtTo}`;
+  })();
+
+  // Register dashboard data with the global AI assistant whenever data changes
+  useEffect(() => {
+    if (stats) {
+      registerPageData('dashboard', {
+        stats, topProducts, categories,
+        dateContext: {
+          from: from || 'all time',
+          to: to || 'all time',
+          activePreset: activePreset || 'custom',
+          label: dateRangeLabel,
+        }
+      });
+    }
+  }, [stats, topProducts, categories, from, to, activePreset, dateRangeLabel, registerPageData]);
 
   /* ── Loading skeleton ── */
   if (loading) {
@@ -169,16 +198,6 @@ export default function Dashboard() {
   const lowStockItemsPerPage = 5;
   const paginatedLowStock = lowStockItems.slice(lowStockPage * lowStockItemsPerPage, (lowStockPage + 1) * lowStockItemsPerPage);
   const totalLowStockPages = Math.ceil(lowStockItems.length / lowStockItemsPerPage);
-
-  const dateRangeLabel = (() => {
-    if (!from || !to) return 'All time';
-    const f = new Date(from), t = new Date(to);
-    const sameYear = f.getFullYear() === t.getFullYear();
-    const fmtFrom = f.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
-    const fmtTo = t.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
-    if (from === to) return fmtTo;
-    return `${fmtFrom} \u2013 ${fmtTo}`;
-  })();
 
   const DATE_PRESETS = [
     { label: 'All Time', key: 'all' },
@@ -427,11 +446,14 @@ export default function Dashboard() {
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             Live {lastUpdated ? ` \u2022 ${lastUpdated.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : ''}
           </div>
+
           <button onClick={load} className="btn btn-secondary btn-sm gap-1.5">
             <RefreshCw size={13} /> Refresh
           </button>
         </div>
       </div>
+
+
 
       {/* Date Range Controls */}
       <div className="flex flex-wrap items-center gap-2">
@@ -531,7 +553,7 @@ export default function Dashboard() {
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2.5">
                 <span className="w-10 h-10 rounded-xl bg-violet-50 grid place-items-center">
-                  <Users size={18} className="text-violet-600" />
+                  <Users size={18} className="text-orange-600" />
                 </span>
                 <span className="text-[13px] text-muted font-medium">Total Customers</span>
               </div>
@@ -878,5 +900,8 @@ export default function Dashboard() {
         </div>
       </div>
     </div>
+
   );
 }
+
+

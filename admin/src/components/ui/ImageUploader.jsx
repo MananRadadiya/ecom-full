@@ -264,7 +264,7 @@ export default function ImageUploader({
             {/* BANNER layout */}
             {isBanner && (
               <div className="space-y-2">
-                {images.map((url, i) => (
+                {(!multiple && newFiles.length > 0 ? [] : images).map((url, i) => (
                   <BannerCard
                     key={`existing-${i}`}
                     src={url}
@@ -287,7 +287,7 @@ export default function ImageUploader({
             {/* LOGO / CIRCULAR layout */}
             {circular && !isBanner && (
               <div className="flex flex-wrap gap-4">
-                {images.map((url, i) => (
+                {(!multiple && newFiles.length > 0 ? [] : images).map((url, i) => (
                   <LogoCard
                     key={`existing-${i}`}
                     src={url}
@@ -310,7 +310,7 @@ export default function ImageUploader({
             {/* PRODUCT / MULTI-IMAGE grid */}
             {!isBanner && !circular && (
               <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
-                {images.map((url, i) => (
+                {(!multiple && newFiles.length > 0 ? [] : images).map((url, i) => (
                   <GridCard
                     key={`existing-${i}`}
                     src={url}
@@ -346,7 +346,7 @@ export default function ImageUploader({
 
       {/* Batch progress chip */}
       {editorOpen && pendingFiles.length > 1 && (
-        <div className="fixed bottom-6 right-6 z-[1000] flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-xl text-sm font-semibold"
+        <div className="fixed bottom-6 right-6 z-[100002] flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-xl text-sm font-semibold"
           style={{ background: 'var(--ink)', color: 'var(--paper)' }}>
           <div className="w-4 h-4 border-2 border-t-transparent rounded-full animate-spin" style={{ borderColor: 'var(--accent)' }} />
           Editing {editingIndex + 1} of {pendingFiles.length}

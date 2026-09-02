@@ -548,6 +548,6 @@ All errors follow a consistent format:
 
 | Endpoint Group | Limit | Window |
 |---|---|---|
-| Global | 200 req | 15 minutes |
+| Global | 5000 req | 15 minutes |
 | Auth (login, register) | 10 req | 15 minutes |
 | OTP (email-login, mobile-login, forgot-password) | 5 req | 1 hour |

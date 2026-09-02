@@ -34,8 +34,8 @@ const envSchema = z.object({
   SMTP_PORT: z.coerce.number().default(587),
   SMTP_USER: z.string().default(''),
   SMTP_PASS: z.string().default(''),
-  FROM_EMAIL: z.string().default('noreply@grocerystore.com'),
-  FROM_NAME: z.string().default('Grocery Store'),
+  FROM_EMAIL: z.string().default('noreply@groceryhub.com'),
+  FROM_NAME: z.string().default('GroceryHub'),
 
   // Razorpay
   RAZORPAY_KEY_ID: z.string().default(''),
@@ -53,6 +53,7 @@ const envSchema = z.object({
   // URLs
   FRONTEND_URL: z.string().default('http://localhost:3000'),
   ADMIN_URL: z.string().default('http://localhost:5173'),
+  LOGO_URL: z.string().default('https://res.cloudinary.com/dlmezu1n3/image/upload/v1788326142/groceryhub/branding/groceryhub_logo.png'),
 });
 
 const parsed = envSchema.safeParse(process.env);

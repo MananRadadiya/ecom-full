@@ -361,9 +361,9 @@ export default function ImageEditorModal({
   const modal = (
     <div
       style={{
-        position: 'fixed', inset: 0, zIndex: 999,
+        position: 'fixed', inset: 0, zIndex: 100001,
         display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
-        backgroundColor: 'rgba(36,27,22,0.55)',
+        backgroundColor: 'rgba(36,27,22,0.65)',
         backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)',
       }}
       onClick={onClose}

@@ -1,9 +1,13 @@
+const path = require('path');
+const fs = require('fs');
 const nodemailer = require('nodemailer');
 const env = require('../config/env.config');
+const templates = require('./emailTemplates');
 
 class EmailService {
   constructor() {
     this.transporter = null;
+    this.logoPath = path.resolve(__dirname, '../../assets/logo.png');
     this.initTransporter();
   }
 
@@ -23,27 +27,54 @@ class EmailService {
     }
   }
 
-  async send({ to, subject, html }) {
+  /**
+   * Helper to normalize recipient address string from either a string or user object.
+   */
+  _extractRecipient(target) {
+    if (!target) return null;
+    if (typeof target === 'string') return target.trim();
+    if (typeof target === 'object' && target.email) return target.email.trim();
+    return null;
+  }
+
+  /**
+   * Helper to enrich order with user info if available from recipient parameter.
+   */
+  _enrichOrder(order, recipient) {
+    const enriched = { ...(order || {}) };
+    if (!enriched.user && typeof recipient === 'object') {
+      enriched.user = recipient;
+    }
+    return enriched;
+  }
+
+  async send({ to, subject, html, attachments = [] }) {
+    const recipientStr = this._extractRecipient(to);
+    if (!recipientStr && (!to || (typeof to === 'object' && !to.email))) {
+      return null;
+    }
+
     const mailOptions = {
-      from: `"${env.FROM_NAME}" <${env.FROM_EMAIL}>`,
+      from: `"${env.FROM_NAME || 'GroceryHub'}" <${env.FROM_EMAIL || 'noreply@groceryhub.com'}>`,
       to,
       subject,
       html,
+      attachments: attachments && attachments.length > 0 ? attachments : undefined,
     };
 
     if (this.transporter) {
       try {
         const info = await this.transporter.sendMail(mailOptions);
-        console.log(`📧 Email sent to ${to}: ${info.messageId}`);
+        console.log(`📧 Email sent to ${recipientStr || to}: ${info.messageId}`);
         return info;
       } catch (error) {
-        console.error(`❌ Email send failed to ${to}:`, error.message);
-        // Don't throw — email failure shouldn't break the flow
+        console.error(`❌ Email send failed to ${recipientStr || to}:`, error.message);
+        // Don't throw — email failure shouldn't break business logic
         return null;
       }
     } else {
       // Dev mode: log to console
-      console.log(`📧 [DEV] Email to: ${to}`);
+      console.log(`📧 [DEV] Email to: ${recipientStr || to}`);
       console.log(`   Subject: ${subject}`);
       return { messageId: 'dev-mode' };
     }
@@ -52,179 +83,126 @@ class EmailService {
   // ──────── Email Templates ────────────────────────────
 
   async sendWelcome(user) {
+    if (!user) return null;
+    const recipientStr = this._extractRecipient(user);
+    const to = typeof user === 'object' && user.email ? user.email : user;
+    const userObj = typeof user === 'object' ? user : { email: recipientStr };
+    const html = templates.buildWelcomeEmail(userObj);
+
     return this.send({
-      to: user.email,
-      subject: `Welcome to ${env.FROM_NAME}! 🛒`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-          <h2 style="color:#16a34a;">🛒 ${env.FROM_NAME}</h2>
-          <h3>Welcome, ${user.name}! 🎉</h3>
-          <p>
-            Thank you for creating an account with us. You can now browse our wide range of
-            fresh groceries, place orders, and enjoy fast delivery.
-          </p>
-          <p>
-            <a href="${env.CLIENT_URL || '#'}" style="display:inline-block;padding:10px 18px;background:#16a34a;color:#fff;text-decoration:none;border-radius:6px;">Start Shopping →</a>
-          </p>
-          <p style="color:#64748b;font-size:13px;">
-            If you have any questions, reply to this email or contact our support team.
-          </p>
-        </div>`,
+      to,
+      subject: `Welcome to ${env.FROM_NAME || 'GroceryHub'}! 🛒`,
+      html,
     });
   }
 
-  async sendOTP(email, otp, purpose) {
-    const purposeText = {
-      verify_email: 'verify your email address',
-      verify_mobile: 'verify your mobile number',
-      reset_password: 'reset your password',
-      verify_new_email: 'verify your new email address',
-    };
+  async sendOTP(emailOrUser, otp, purpose) {
+    const recipientStr = this._extractRecipient(emailOrUser);
+    if (!recipientStr && typeof emailOrUser !== 'object') return null;
 
-    if (!this.transporter) {
+    if (!this.transporter && recipientStr) {
       console.log(`\n================================`);
-      console.log(`🔑 DEV MODE: OTP for ${email} is: [ ${otp} ]`);
+      console.log(`🔑 DEV MODE: OTP for ${recipientStr} is: [ ${otp} ]`);
       console.log(`================================\n`);
     }
 
+    const html = templates.buildOTPEmail(otp, purpose);
+
     return this.send({
-      to: email,
-      subject: `Your OTP Code — ${env.FROM_NAME}`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-          <h2 style="color:#16a34a;">🛒 ${env.FROM_NAME}</h2>
-          <h3>Your Verification Code</h3>
-          <p>Use this OTP to ${purposeText[purpose] || 'verify your identity'}:</p>
-          <div style="font-size:28px;font-weight:bold;letter-spacing:6px;color:#16a34a;margin:16px 0;">
-            ${otp}
-          </div>
-          <p style="color:#64748b;font-size:13px;">
-            This code expires in 10 minutes. Do not share it with anyone.
-          </p>
-        </div>`,
+      to: emailOrUser,
+      subject: `Your OTP Code — ${env.FROM_NAME || 'GroceryHub'}`,
+      html,
     });
   }
 
-  async sendPasswordResetSuccess(email) {
+  async sendPasswordResetSuccess(emailOrUser) {
+    if (!emailOrUser) return null;
+    const html = templates.buildPasswordResetSuccessEmail();
+
     return this.send({
-      to: email,
-      subject: `Password Reset Successful — ${env.FROM_NAME}`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-          <h2 style="color:#16a34a;">🛒 ${env.FROM_NAME}</h2>
-          <h3>Password Changed Successfully ✅</h3>
-          <p>
-            Your password has been successfully updated. If you did not make this change,
-            please contact our support team immediately.
-          </p>
-          <p>
-            <a href="${env.CLIENT_URL || '#'}" style="display:inline-block;padding:10px 18px;background:#16a34a;color:#fff;text-decoration:none;border-radius:6px;">Log In Now →</a>
-          </p>
-        </div>`,
+      to: emailOrUser,
+      subject: `Password Reset Successful — ${env.FROM_NAME || 'GroceryHub'}`,
+      html,
     });
   }
 
-  async sendOrderConfirmation(email, order) {
+  async sendOrderConfirmation(emailOrUser, order) {
+    if (!emailOrUser) return null;
+    const enrichedOrder = this._enrichOrder(order, emailOrUser);
+    const orderId = enrichedOrder.orderId || enrichedOrder.id || '';
+    const html = templates.buildOrderConfirmationEmail(enrichedOrder);
+
     return this.send({
-      to: email,
-      subject: `Order Confirmed #${order.orderId} — ${env.FROM_NAME}`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-          <h2 style="color:#16a34a;">🛒 ${env.FROM_NAME}</h2>
-          <h3>Order Confirmed! 🎉</h3>
-          <p>Order ID: <strong>#${order.orderId}</strong></p>
-          <p>Total: <strong>₹${order.total}</strong></p>
-          <p>
-            We've received your order and it's being processed. You'll receive updates as your order progresses.
-          </p>
-          <p>
-            <a href="${env.CLIENT_URL || '#'}" style="display:inline-block;padding:10px 18px;background:#16a34a;color:#fff;text-decoration:none;border-radius:6px;">Track Order →</a>
-          </p>
-        </div>`,
+      to: emailOrUser,
+      subject: `Order Confirmed #${orderId} — ${env.FROM_NAME || 'GroceryHub'}`,
+      html,
     });
   }
 
   // ──────── Order Lifecycle Templates ────────────────────
 
-  async sendOrderPacked(email, order) {
-    if (!email) return null;
+  async sendOrderPacked(emailOrUser, order) {
+    if (!emailOrUser) return null;
+    const enrichedOrder = this._enrichOrder(order, emailOrUser);
+    const orderId = enrichedOrder.orderId || enrichedOrder.id || '';
+    const html = templates.buildOrderPackedEmail(enrichedOrder);
+
     return this.send({
-      to: email,
-      subject: `Your Order #${order.orderId} is Packed 📦 — ${env.FROM_NAME}`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-          <h2 style="color:#16a34a;">🛒 ${env.FROM_NAME}</h2>
-          <h3>Your order is packed! 📦</h3>
-          <p>Order ID: <strong>#${order.orderId}</strong></p>
-          <p>Good news — your items are packed and getting ready to leave our store. We'll let you know the moment it's out for delivery.</p>
-          <p style="color:#64748b;font-size:13px;">Thank you for shopping with ${env.FROM_NAME}.</p>
-        </div>`,
+      to: emailOrUser,
+      subject: `Your Order #${orderId} is Packed 📦 — ${env.FROM_NAME || 'GroceryHub'}`,
+      html,
     });
   }
 
-  async sendOutForDelivery(email, order) {
-    if (!email) return null;
+  async sendOutForDelivery(emailOrUser, order) {
+    if (!emailOrUser) return null;
+    const enrichedOrder = this._enrichOrder(order, emailOrUser);
+    const orderId = enrichedOrder.orderId || enrichedOrder.id || '';
+    const html = templates.buildOutForDeliveryEmail(enrichedOrder);
+
     return this.send({
-      to: email,
-      subject: `Out for Delivery 🚚 — Order #${order.orderId}`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-          <h2 style="color:#16a34a;">🛒 ${env.FROM_NAME}</h2>
-          <h3>Your order is on the way! 🚚</h3>
-          <p>Order ID: <strong>#${order.orderId}</strong></p>
-          <p>Your order has left our store and is out for delivery. Please keep your phone reachable so our delivery partner can find you.</p>
-          <p style="color:#64748b;font-size:13px;">Thank you for shopping with ${env.FROM_NAME}.</p>
-        </div>`,
+      to: emailOrUser,
+      subject: `Out for Delivery 🚚 — Order #${orderId}`,
+      html,
     });
   }
 
-  async sendDelivered(email, order) {
-    if (!email) return null;
+  async sendDelivered(emailOrUser, order) {
+    if (!emailOrUser) return null;
+    const enrichedOrder = this._enrichOrder(order, emailOrUser);
+    const orderId = enrichedOrder.orderId || enrichedOrder.id || '';
+    const html = templates.buildDeliveredEmail(enrichedOrder);
+
     return this.send({
-      to: email,
-      subject: `Delivered ✅ — Order #${order.orderId}`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-          <h2 style="color:#16a34a;">🛒 ${env.FROM_NAME}</h2>
-          <h3>Your order has been delivered ✅</h3>
-          <p>Order ID: <strong>#${order.orderId}</strong></p>
-          <p>We hope everything arrived fresh and in great shape. If anything's off, just reply to this email and we'll sort it out.</p>
-          <p style="color:#64748b;font-size:13px;">Thank you for shopping with ${env.FROM_NAME}.</p>
-        </div>`,
+      to: emailOrUser,
+      subject: `Delivered ✅ — Order #${orderId}`,
+      html,
     });
   }
 
-  async sendRefundProcessed(email, order) {
-    if (!email) return null;
+  async sendRefundProcessed(emailOrUser, order) {
+    if (!emailOrUser) return null;
+    const enrichedOrder = this._enrichOrder(order, emailOrUser);
+    const orderId = enrichedOrder.orderId || enrichedOrder.id || '';
+    const html = templates.buildRefundProcessedEmail(enrichedOrder);
+
     return this.send({
-      to: email,
-      subject: `Refund Processed 💸 — Order #${order.orderId}`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-          <h2 style="color:#16a34a;">🛒 ${env.FROM_NAME}</h2>
-          <h3>Your refund has been processed 💸</h3>
-          <p>Order ID: <strong>#${order.orderId}</strong></p>
-          <p>Refund amount: <strong>₹${order.refundAmount}</strong></p>
-          <p>The amount will reflect in your original payment method within 5-7 business days, depending on your bank.</p>
-          <p style="color:#64748b;font-size:13px;">Thank you for your patience — ${env.FROM_NAME}.</p>
-        </div>`,
+      to: emailOrUser,
+      subject: `Refund Processed 💸 — Order #${orderId}`,
+      html,
     });
   }
 
-  async sendRevertStatus(email, order, previousStatus, correctStatus) {
-    if (!email) return null;
+  async sendRevertStatus(emailOrUser, order, previousStatus, correctStatus) {
+    if (!emailOrUser) return null;
+    const enrichedOrder = this._enrichOrder(order, emailOrUser);
+    const orderId = enrichedOrder.orderId || enrichedOrder.id || '';
+    const html = templates.buildRevertStatusEmail(enrichedOrder, previousStatus, correctStatus);
+
     return this.send({
-      to: email,
-      subject: `Correction: Update regarding your Order #${order.orderId} — ${env.FROM_NAME}`,
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-          <h2 style="color:#16a34a;">🛒 ${env.FROM_NAME}</h2>
-          <h3>Oops! Minor correction to your order status</h3>
-          <p>Order ID: <strong>#${order.orderId}</strong></p>
-          <p>Sorry about that! Your order was accidentally marked as "<strong>${previousStatus}</strong>".</p>
-          <p>It is currently "<strong>${correctStatus}</strong>". We are working on it and it will be processed soon.</p>
-          <p style="color:#64748b;font-size:13px;">Thank you for understanding — ${env.FROM_NAME}.</p>
-        </div>`,
+      to: emailOrUser,
+      subject: `Correction: Update regarding your Order #${orderId} — ${env.FROM_NAME || 'GroceryHub'}`,
+      html,
     });
   }
 }

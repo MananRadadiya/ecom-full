@@ -172,8 +172,33 @@ export default function OffersPage() {
                     key={o.id || o._id}
                     className={`offer-card ${expired ? 'offer-card--expired' : ''}`}
                   >
-                    {/* Header band */}
-                    <div className={`offer-card-header offer-card-header--${meta.accentClass || o.type}`}>
+                    {/* Header: Banner Image or Themed Pattern Header */}
+                    {o.image ? (
+                      <div className="offer-card-banner group/banner">
+                        <img
+                          src={o.image}
+                          alt={o.title}
+                          className="offer-card-banner-img"
+                          onError={(e) => {
+                            e.currentTarget.parentElement.style.display = 'none';
+                            const fallback = e.currentTarget.parentElement.nextElementSibling;
+                            if (fallback) fallback.style.display = 'block';
+                          }}
+                        />
+                        <div className="offer-card-banner-overlay">
+                          <div className="offer-type-badge offer-type-badge--overlay">
+                            <Icon size={11} />
+                            {meta.label}
+                          </div>
+                          <div className="offer-discount offer-discount--overlay">{offerHeadline(o)}</div>
+                        </div>
+                      </div>
+                    ) : null}
+
+                    <div
+                      className={`offer-card-header offer-card-header--${meta.accentClass || o.type}`}
+                      style={{ display: o.image ? 'none' : 'block' }}
+                    >
                       <div className="offer-type-badge">
                         <Icon size={11} />
                         {meta.label}

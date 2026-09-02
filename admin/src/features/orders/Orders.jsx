@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import Pagination from '../../components/ui/Pagination';
 import Highlight from '../../components/ui/Highlight';
 import { useConfirm } from '../../context/ConfirmContext';
+import { usePermissions } from '../../hooks/usePermissions';
 const STATUS_OPTS = [
   { value: '', label: 'All', icon: null },
   { value: 'pending', label: 'Pending', color: 'text-warn' },
@@ -47,6 +48,8 @@ const PIPELINE_ICONS = {
 export default function Orders() {
   const navigate = useNavigate();
   const confirm = useConfirm();
+  const { can } = usePermissions();
+  const canUpdateOrders = can('orders', 'update');
   const [orders, setOrders] = useState([]);
   const [meta, setMeta] = useState({});
   const [loading, setLoading] = useState(true);
@@ -89,13 +92,18 @@ export default function Orders() {
   };
 
   const fetchDeliveryPartners = async () => {
+    if (!canUpdateOrders && !can('logistics', 'read')) return;
     try {
       const res = await apiClient.get('/users/delivery-partners', { limit: 100 });
       setDeliveryPartners(res.data?.filter(p => p.status === 'active') || []);
     } catch (err) {}
   };
 
-  useEffect(() => { fetchOrders(); fetchPipeline(); fetchDeliveryPartners(); }, [page, limit, statusFilter, search, userId]);
+  useEffect(() => {
+    fetchOrders();
+    fetchPipeline();
+    fetchDeliveryPartners();
+  }, [page, limit, statusFilter, search, userId, canUpdateOrders]);
 
   const updateStatus = async (orderId, status) => {
     const order = orders.find(o => (o.id || o._id) === orderId);
@@ -311,13 +319,15 @@ export default function Orders() {
                       <button onClick={() => openDetail(o)} className="btn btn-sm btn-secondary w-9 h-9 p-0 grid place-items-center" title="View details">
                         <Eye size={15} />
                       </button>
-                      <OrderRowActions
-                        o={o}
-                        onRevert={revertStatus}
-                        onUpdate={updateStatus}
-                        onCancel={cancelOrder}
-                        onAssignAgent={assignAgent}
-                      />
+                      {canUpdateOrders && (
+                        <OrderRowActions
+                          o={o}
+                          onRevert={revertStatus}
+                          onUpdate={updateStatus}
+                          onCancel={cancelOrder}
+                          onAssignAgent={assignAgent}
+                        />
+                      )}
                       {o.status !== 'cancelled' && (
                         <Link to={`/orders/${o.id || o._id}/packing-slip`}
                           className="btn btn-sm btn-secondary w-9 h-9 p-0 grid place-items-center" title="Packing slip">

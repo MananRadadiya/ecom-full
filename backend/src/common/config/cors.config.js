@@ -1,13 +1,16 @@
 const env = require('./env.config');
 
-const allowedOrigins = env.CORS_ORIGINS.split(',').map((origin) => origin.trim());
+const allowedOrigins = env.CORS_ORIGINS.split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
 
 const corsOptions = {
   origin: (origin, callback) => {
     // Allow requests with no origin (mobile apps, curl, etc.)
     if (!origin) return callback(null, true);
 
-    if (allowedOrigins.includes(origin)) {
+    const normalizedOrigin = origin.trim().replace(/\/+$/, '');
+    if (allowedOrigins.includes(normalizedOrigin)) {
       callback(null, true);
     } else {
       callback(new Error(`Origin ${origin} not allowed by CORS`));
@@ -21,4 +24,3 @@ const corsOptions = {
 };
 
 module.exports = corsOptions;
-// Triggering nodemon restart for .env changes

@@ -1,58 +1,77 @@
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
-import ConfirmModal from '../../../src/components/ui/ConfirmModal';
+import ConfirmModal from '@/components/ui/ConfirmModal';
+
+// ConfirmModal uses createPortal — provide a real DOM body target.
+// next/jest with jsdom sets up document.body so portals work by default.
 
 describe('ConfirmModal', () => {
   it('renders nothing when isOpen is false', () => {
     const { container } = render(
-      <ConfirmModal isOpen={false} title="Test Modal" message="Test message" onClose={() => {}} onConfirm={() => {}} />
+      <ConfirmModal isOpen={false} title="Test Modal" message="Test message" onCancel={() => {}} onConfirm={() => {}} />
     );
-    expect(container.firstChild).toBeNull();
+    // Component renders null → portal never mounts
+    expect(screen.queryByText('Test Modal')).not.toBeInTheDocument();
   });
 
-  it('renders correctly and calls onConfirm when Confirm is clicked', () => {
-    const handleConfirm = jest.fn();
-    const handleClose = jest.fn();
-    
+  it('renders title and message when isOpen is true', () => {
     render(
-      <ConfirmModal 
-        isOpen={true} 
-        title="Delete Item" 
-        message="Are you sure you want to delete this item?" 
-        onClose={handleClose} 
-        onConfirm={handleConfirm} 
+      <ConfirmModal
+        isOpen={true}
+        title="Delete Item"
+        message="Are you sure you want to delete this item?"
+        onCancel={jest.fn()}
+        onConfirm={jest.fn()}
         confirmText="Yes, delete it"
       />
     );
-
     expect(screen.getByText('Delete Item')).toBeInTheDocument();
     expect(screen.getByText('Are you sure you want to delete this item?')).toBeInTheDocument();
-
-    const confirmButton = screen.getByRole('button', { name: 'Yes, delete it' });
-    fireEvent.click(confirmButton);
-
-    expect(handleConfirm).toHaveBeenCalledTimes(1);
-    expect(handleClose).not.toHaveBeenCalled();
   });
 
-  it('calls onClose when Cancel is clicked', () => {
+  it('calls onConfirm when Confirm button is clicked', () => {
     const handleConfirm = jest.fn();
-    const handleClose = jest.fn();
-    
     render(
-      <ConfirmModal 
-        isOpen={true} 
-        title="Delete Item" 
-        message="Are you sure?" 
-        onClose={handleClose} 
-        onConfirm={handleConfirm} 
+      <ConfirmModal
+        isOpen={true}
+        title="Delete Item"
+        message="Are you sure?"
+        onCancel={jest.fn()}
+        onConfirm={handleConfirm}
+        confirmText="Yes, delete it"
       />
     );
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, delete it' }));
+    expect(handleConfirm).toHaveBeenCalledTimes(1);
+  });
 
-    const cancelButton = screen.getByRole('button', { name: 'Cancel' });
-    fireEvent.click(cancelButton);
+  it('calls onCancel when Cancel button is clicked', () => {
+    const handleCancel = jest.fn();
+    render(
+      <ConfirmModal
+        isOpen={true}
+        title="Delete Item"
+        message="Are you sure?"
+        onCancel={handleCancel}
+        onConfirm={jest.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(handleCancel).toHaveBeenCalledTimes(1);
+  });
 
-    expect(handleClose).toHaveBeenCalledTimes(1);
+  it('does not call onConfirm when Cancel is clicked', () => {
+    const handleConfirm = jest.fn();
+    render(
+      <ConfirmModal
+        isOpen={true}
+        title="Confirm"
+        message="Really?"
+        onCancel={jest.fn()}
+        onConfirm={handleConfirm}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(handleConfirm).not.toHaveBeenCalled();
   });
 });

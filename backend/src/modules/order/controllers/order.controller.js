@@ -62,7 +62,10 @@ const razorpayWebhook = asyncHandler(async (req, res) => {
     .update(req.rawBody || JSON.stringify(req.body))
     .digest('hex');
 
-  if (signature !== expectedSignature) {
+  const sigBuffer = Buffer.from(signature || '', 'hex');
+  const expectedSigBuffer = Buffer.from(expectedSignature, 'hex');
+
+  if (sigBuffer.length !== expectedSigBuffer.length || !crypto.timingSafeEqual(sigBuffer, expectedSigBuffer)) {
     return res.status(400).json({ status: 'error', message: 'Invalid signature' });
   }
 
@@ -77,7 +80,7 @@ const razorpayWebhook = asyncHandler(async (req, res) => {
     // Or we can rely on notes.order_id if we pass it, but let's query the DB.
     const order = await orderService.getOrderByRazorpayOrderId(razorpayOrderId);
     if (order && order.paymentStatus !== 'paid') {
-      await orderService.updateStatus(order.id, 'processing', null, 'Payment captured via Webhook');
+      await orderService.updateStatus(order.id, 'confirmed', null, 'Payment captured via Webhook');
       await orderModel.update(order.id, { 
         payment_status: 'paid',
         razorpay_payment_id: razorpayPaymentId
@@ -172,10 +175,151 @@ const getPackingSlip = asyncHandler(async (req, res) => {
   generatePackingSlip(order, res);
 });
 
+// Admin: AI Summary
+const { GoogleGenerativeAI } = require('@google/generative-ai');
+const getAiSummary = asyncHandler(async (req, res) => {
+  const { prompt, history, dashboardData, dateContext, pageName, pageLabel } = req.body;
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return ApiResponse.ok({ summary: 'API Key is missing. Please add GEMINI_API_KEY to your .env file.' }).send(res);
+  }
+  try {
+    const dc = dateContext || dashboardData?.dateContext || null;
+    const dateInfo = dc
+      ? `Dashboard filter: "${dc.label}" (${dc.from} to ${dc.to}).`
+      : 'No date filter applied.';
+
+    const pageInfo = pageLabel
+      ? `Active Admin View: "${pageLabel}"`
+      : 'Admin Dashboard';
+
+    const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+    // Format conversation history for context
+    let formattedHistory = '';
+    if (Array.isArray(history) && history.length > 0) {
+      formattedHistory = '\nPREVIOUS CONVERSATION CONTEXT:\n' + history.map(h => `${h.role === 'user' ? 'Admin' : 'AI Advisor'}: ${h.content}`).join('\n') + '\n';
+    }
+
+    const fullPrompt = `You are a world-class AI strategic advisor and general intelligence for "GroceryHub" (an Indian online grocery & supermarket platform).
+
+CONTEXT:
+${pageInfo} | ${dateInfo} | Today: ${today}
+${formattedHistory}
+
+CORE INSTRUCTIONS:
+1. YOU ARE AS CAPABLE AND VERSATILE AS CHATGPT / GEMINI PRO:
+   - Answer ANY question or topic the user asks (e-commerce strategy, creative marketing campaigns, copywriting, festival specials, product analysis, customer psychology, tech, world knowledge, or general questions).
+   - NEVER repeat the same offers, advice, or suggestions if asked for "another offer", "give me more ideas", or similar requests. Be continuously creative, novel, and diverse.
+   - Tailor your responses dynamically to the user's specific query without rigid boilerplate.
+
+2. GROCERY & FESTIVAL EXPERTISE:
+   - You have encyclopedic knowledge of Indian festivals (Ganesh Chaturthi, Diwali, Navratri, Durga Puja, Eid, Christmas, Holi, Pongal, Raksha Bandhan, Onam, Makar Sankranti, etc.), seasonal produce (Alphonso mangoes, winter veggies, monsoon teas, summer drinks), fasting items, pooja essentials, and grocery basket economics.
+
+3. ONE-CLICK ACTION BLOCKS (VERY IMPORTANT):
+   - Choose the RIGHT action block based on user request and the active page:
+
+   A) FOR PROMO CODES / DISCOUNT COUPONS / VOUCHERS (or when active view is "Coupons"):
+   Use \`\`\`action-create-coupon:
+\`\`\`action-create-coupon
+{
+  "code": "COUPONCODE",
+  "type": "percentage|flat|freeDelivery",
+  "value": 20,
+  "minOrderAmount": 399,
+  "maxDiscount": 150,
+  "maxUsageCount": 500,
+  "perUserLimit": 1,
+  "startsAt": "YYYY-MM-DDTHH:mm",
+  "expiresAt": "YYYY-MM-DDTHH:mm",
+  "description": "Short explanation of coupon",
+  "isFirstOrderOnly": false
+}
+\`\`\`
+
+   B) FOR OFFERS / CAMPAIGNS / FLASH SALES / FESTIVALS / BOGO (or when active view is "Offers"):
+   Use \`\`\`action-create-offer:
+\`\`\`action-create-offer
+{
+  "type": "flashSale|festival|bogo|combo|bundle|categoryDiscount|brandDiscount",
+  "title": "Offer Title",
+  "description": "Catchy customer-facing description",
+  "image": "https://image.pollinations.ai/prompt/<URL_ENCODED_DETAILED_IMAGE_PROMPT>?width=1200&height=400&nologo=true",
+  "discountType": "percentage|flat",
+  "discountValue": 20,
+  "maxDiscount": 500,
+  "minPurchase": 299,
+  "startDate": "YYYY-MM-DDTHH:mm",
+  "endDate": "YYYY-MM-DDTHH:mm",
+  "buyQuantity": 1,
+  "getQuantity": 1
+}
+\`\`\`
+   - For the "image" field in offer action blocks, generate a descriptive URL like:
+     "https://image.pollinations.ai/prompt/" + encodeURIComponent("vibrant photorealistic e-commerce wide banner for " + themeDetails + ", 8k resolution, festive warm lighting, professional grocery advertising photo, wide angle 16:5") + "?width=1200&height=400&nologo=true"
+
+4. FORMATTING:
+   - Use clean Markdown with bolding, bullet lists, and ₹ for Indian Rupees. No ASCII tables. Keep it polished, natural, and helpful.
+
+STORE DATA SNAPSHOT:
+${JSON.stringify(dashboardData || {})}
+
+USER'S CURRENT MESSAGE:
+${prompt}
+`;
+
+    const genAI = new GoogleGenerativeAI(apiKey);
+    
+    // Verified working Google Gemini models
+    const availableModels = [
+      'gemini-3.6-flash',
+      'gemini-3.5-flash',
+      'gemini-3.5-flash-lite'
+    ];
+
+    let summaryText = null;
+    let lastError = null;
+
+    for (const modelName of availableModels) {
+      try {
+        console.log(`[AI] Generating with model: ${modelName}`);
+        const model = genAI.getGenerativeModel({ model: modelName });
+        const result = await model.generateContent(fullPrompt);
+        const response = await result.response;
+        summaryText = response.text();
+        console.log(`[AI] Success with ${modelName}`);
+        break;
+      } catch (error) {
+        console.error(`[AI] Error with ${modelName}:`, error.message);
+        lastError = error;
+        if (error.message && (error.message.includes('429') || error.message.includes('quota') || error.message.includes('404') || error.message.includes('503'))) {
+          continue;
+        } else {
+          break;
+        }
+      }
+    }
+
+    if (!summaryText) {
+      let errorMessage = 'Error generating AI response: ' + (lastError ? lastError.message : 'Service busy');
+      if (lastError && lastError.message && (lastError.message.includes('429') || lastError.message.includes('quota'))) {
+        errorMessage = "AI Assistant quota currently reached. Please try again in a few moments.";
+      }
+      return ApiResponse.ok({ summary: errorMessage }).send(res);
+    }
+
+    ApiResponse.ok({ summary: summaryText }).send(res);
+  } catch (error) {
+    console.error('AI General Error:', error);
+    ApiResponse.ok({ summary: 'Error generating AI response: ' + error.message }).send(res);
+  }
+});
+
 module.exports = {
   createOrder, getMyOrders, getMyOrder, cancelOrder,
   createPaymentOrder, verifyPayment, razorpayWebhook,
   getAllOrders, exportOrders, getOrderById, updateOrderStatus, revertOrderStatus, assignDeliveryAgent, adminCancelOrder, getOrderStats,
   getOrderPipeline,
   getPackingSlip,
+  getAiSummary,
 };

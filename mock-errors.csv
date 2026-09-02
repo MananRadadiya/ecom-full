@@ -1,5 +1,0 @@
-sku,name,price,mrp,stock,category,brand,gst,barcode
-SKU-ERR1,Broken Product 1 (Bad Stock),150,200,NotANumber,Groceries,BadBrand,5,1234
-,Broken Product 2 (No SKU),200,250,50,Groceries,BadBrand,5,1234
-SKU-ERR3,Broken Product 3 (Bad Price),Free,250,50,Groceries,BadBrand,5,1234
-SKU-ERR4,,150,200,10,Groceries,BadBrand,5,1234

@@ -914,7 +914,17 @@ async function seed() {
       [wsRes.insertId, 'Amit Warehouse', 'warehouse@groceryhub.com', roleId['Warehouse Staff'], '9999000003']
     );
 
-    console.log('   ✅ 3 admin users + profiles');
+    // ── Customer Support ──
+    const [csRes] = await conn.query(
+      `INSERT INTO users (name, email, password, role, status, mobile, admin_role_id) VALUES (?,?,?,?,?,?,?)`,
+      ['Customer Support', 'support@groceryhub.com', adminHash, 'admin', 'active', '9999000004', roleId['Customer Support']]
+    );
+    await conn.query(
+      `INSERT INTO admin_profiles (user_id, name, email, admin_role_id, email_verified, mobile, last_login) VALUES (?,?,?,?,1,?,NOW())`,
+      [csRes.insertId, 'Customer Support', 'support@groceryhub.com', roleId['Customer Support'], '9999000004']
+    );
+
+    console.log('   ✅ 4 admin/staff users + profiles');
 
     // ── Customers ──
     const custUserId = [];

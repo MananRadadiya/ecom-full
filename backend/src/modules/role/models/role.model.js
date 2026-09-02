@@ -4,7 +4,7 @@
 const pool = require('../../../common/config/db.config');
 
 class RoleModel {
-  _shape(row, permissions = []) {
+  _shape(row, permissions = [], userCount = 0) {
     if (!row) return null;
     return {
       _id: row.id,
@@ -13,6 +13,7 @@ class RoleModel {
       description: row.description || '',
       isSuperAdmin: !!row.is_super_admin,
       isSystem: !!row.is_system,
+      userCount: Number(userCount || 0),
       permissions: permissions.map(p => ({
         module: p.module,
         actions: typeof p.actions === 'string' ? JSON.parse(p.actions) : p.actions,
@@ -33,7 +34,13 @@ class RoleModel {
     const shaped = [];
     for (const row of roles) {
       const [perms] = await pool.query('SELECT * FROM role_permissions WHERE role_id = ?', [row.id]);
-      shaped.push(this._shape(row, perms));
+      const [cntRows] = await pool.query('SELECT COUNT(*) as cnt FROM users WHERE admin_role_id = ?', [row.id]);
+      let count = cntRows[0]?.cnt || 0;
+      if (row.is_super_admin) {
+        const [superCnt] = await pool.query("SELECT COUNT(*) as cnt FROM users WHERE role = 'super_admin' OR (role = 'admin' AND (admin_role_id = ? OR admin_role_id IS NULL))", [row.id]);
+        count = superCnt[0]?.cnt || count;
+      }
+      shaped.push(this._shape(row, perms, count));
     }
     return shaped;
   }
@@ -42,7 +49,8 @@ class RoleModel {
     const [rows] = await pool.query('SELECT * FROM roles WHERE id = ?', [id]);
     if (!rows[0]) return null;
     const [perms] = await pool.query('SELECT * FROM role_permissions WHERE role_id = ?', [id]);
-    return this._shape(rows[0], perms);
+    const [cntRows] = await pool.query('SELECT COUNT(*) as cnt FROM users WHERE admin_role_id = ?', [id]);
+    return this._shape(rows[0], perms, cntRows[0]?.cnt || 0);
   }
 
   async findByName(name) {
@@ -91,16 +99,39 @@ class RoleModel {
     }
   }
 
-  // Count users assigned this role
   async countUsersWithRole(roleId) {
     const [rows] = await pool.query('SELECT COUNT(*) as cnt FROM users WHERE admin_role_id = ?', [roleId]);
     return rows[0].cnt || 0;
   }
 
-  // Find all roles that are superAdmin
   async findSuperAdminRoleIds() {
     const [rows] = await pool.query('SELECT id FROM roles WHERE is_super_admin = 1');
     return rows.map(r => r.id);
+  }
+
+  async getStaffUsers() {
+    const [rows] = await pool.query(`
+      SELECT u.id, u.name, u.email, u.mobile, u.role, u.status, u.admin_role_id, u.created_at,
+             r.name as role_name, r.is_super_admin, r.is_system
+      FROM users u
+      LEFT JOIN roles r ON u.admin_role_id = r.id
+      WHERE u.role IN ('admin', 'super_admin')
+      ORDER BY u.id ASC
+    `);
+    return rows.map(r => ({
+      id: r.id,
+      _id: r.id,
+      name: r.name,
+      email: r.email,
+      mobile: r.mobile,
+      role: r.role,
+      status: r.status,
+      adminRoleId: r.admin_role_id,
+      roleName: r.role === 'super_admin' && !r.role_name ? 'Super Admin' : (r.role_name || 'Administrator'),
+      isSuperAdmin: !!r.is_super_admin || r.role === 'super_admin',
+      isSystem: !!r.is_system,
+      createdAt: r.created_at,
+    }));
   }
 }
 
