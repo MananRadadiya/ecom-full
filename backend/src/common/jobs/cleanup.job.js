@@ -42,6 +42,7 @@ async function expireAbandonedOrders() {
 
     if (!rows.length) return;
 
+    
     for (const row of rows) {
       const conn = await pool.getConnection();
       try {
@@ -54,6 +55,10 @@ async function expireAbandonedOrders() {
             await conn.query(
               'UPDATE product_variants SET stock = stock + ? WHERE id = ? AND product_id = ?',
               [item.quantity, item.variant_id, item.product_id]
+            );
+            await conn.query(
+              'UPDATE products SET stock = (SELECT COALESCE(SUM(stock), 0) FROM product_variants WHERE product_id = ?) WHERE id = ?',
+              [item.product_id, item.product_id]
             );
           } else {
             await conn.query(

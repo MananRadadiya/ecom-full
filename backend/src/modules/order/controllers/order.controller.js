@@ -44,6 +44,12 @@ const verifyPayment = asyncHandler(async (req, res) => {
   ApiResponse.ok(order, 'Payment verified').send(res);
 });
 
+// Payment: switch unpaid online order to COD
+const switchToCOD = asyncHandler(async (req, res) => {
+  const order = await orderService.switchPaymentToCOD(req.params.id, req.user._id);
+  ApiResponse.ok(order, 'Payment method switched to Cash on Delivery').send(res);
+});
+
 // Payment: Razorpay Webhook
 const crypto = require('crypto');
 const env = require('../../../common/config/env.config');
@@ -317,7 +323,7 @@ ${prompt}
 
 module.exports = {
   createOrder, getMyOrders, getMyOrder, cancelOrder,
-  createPaymentOrder, verifyPayment, razorpayWebhook,
+  createPaymentOrder, verifyPayment, switchToCOD, razorpayWebhook,
   getAllOrders, exportOrders, getOrderById, updateOrderStatus, revertOrderStatus, assignDeliveryAgent, adminCancelOrder, getOrderStats,
   getOrderPipeline,
   getPackingSlip,

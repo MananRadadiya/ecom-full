@@ -17,8 +17,8 @@ const audit = (module, action) => {
     res.on('finish', () => {
       if (res.statusCode < 200 || res.statusCode >= 300) return; // only successful writes
       auditService.record({
-        actor: req.user?._id,
-        actorName: req.user?.name,
+        actor: req.user?.id || req.user?._id || null,
+        actorName: req.user?.name || req.user?.email || 'Admin',
         action,
         module,
         targetId: req.params?.id || req.body?.id || null,

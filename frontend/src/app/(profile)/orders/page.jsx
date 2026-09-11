@@ -2,9 +2,10 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Package, ChevronRight, Clock, CheckCircle, XCircle, Truck, RefreshCw, RotateCcw } from 'lucide-react';
+import { Package, ChevronRight, Clock, CheckCircle, XCircle, Truck, RefreshCw, RotateCcw, AlertCircle } from 'lucide-react';
 import { formatPrice } from '@/lib/formatters';
 import apiClient from '@/lib/apiClient';
+import toast from 'react-hot-toast';
 
 const StatusBadge = ({ status }) => {
   switch (status) {
@@ -25,9 +26,28 @@ const StatusBadge = ({ status }) => {
   }
 };
 
+const PaymentBadge = ({ order }) => {
+  const isAwaitingPayment = order.paymentMethod === 'online'
+    && ['pending', 'failed'].includes(order.paymentStatus)
+    && order.status !== 'cancelled';
+
+  if (!isAwaitingPayment) return null;
+
+  return (
+    <Link
+      href={`/orders/${order.orderId}`}
+      className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full hover:bg-amber-100 transition-colors"
+    >
+      <AlertCircle size={12} />
+      Awaiting Payment — Pay Now
+    </Link>
+  );
+};
+
 export default function OrderHistoryPage() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     fetchOrders();
@@ -35,10 +55,12 @@ export default function OrderHistoryPage() {
 
   const fetchOrders = async () => {
     try {
+      setError(null);
       const res = await apiClient.get('/orders/my');
       setOrders(res.data || []);
     } catch (err) {
-      console.error('Failed to load orders', err);
+      setError(err.message || 'Failed to load orders');
+      toast.error(err.message || 'Failed to load orders');
     } finally {
       setLoading(false);
     }
@@ -48,6 +70,19 @@ export default function OrderHistoryPage() {
     return (
       <div className="flex justify-center items-center h-64">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="text-center py-12 border border-dashed border-line rounded-md">
+        <AlertCircle size={32} className="mx-auto text-muted mb-3" />
+        <h3 className="font-semibold mb-1">Could not load orders</h3>
+        <p className="text-sm text-muted mb-4">{error}</p>
+        <button onClick={fetchOrders} className="btn btn-primary btn-sm">
+          <RefreshCw size={14} className="mr-1.5" /> Try Again
+        </button>
       </div>
     );
   }
@@ -64,6 +99,7 @@ export default function OrderHistoryPage() {
                 <div className="flex items-center gap-3 mb-1">
                   <span className="font-semibold text-ink">{order.orderId}</span>
                   <StatusBadge status={order.status} />
+                  <PaymentBadge order={order} />
                 </div>
                 <div className="text-sm text-muted">Placed on {new Date(order.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
               </div>
@@ -79,7 +115,11 @@ export default function OrderHistoryPage() {
                   <Package size={20} />
                 </div>
                 <div>
-                  <div className="text-sm font-medium">{order.items[0]?.name} {order.items.length > 1 ? `+${order.items.length - 1} more` : ''}</div>
+                  <div className="text-sm font-medium">
+                    {order.items[0]?.name}
+                    {(order.items[0]?.variantName || order.items[0]?.packLabel) ? ` (${order.items[0].variantName || order.items[0].packLabel})` : ''}
+                    {order.items.length > 1 ? ` +${order.items.length - 1} more` : ''}
+                  </div>
                   <div className="text-xs text-muted">{order.items.reduce((s, i) => s + i.quantity, 0)} Items</div>
                 </div>
               </div>

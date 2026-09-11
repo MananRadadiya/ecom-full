@@ -72,6 +72,7 @@ class OfferService {
   _itemMatchesOffer(item, offer) {
     const inList = (list, id) => Array.isArray(list) && list.length && id && list.some(x => String(x) === String(id));
     if (inList(offer.applicableProducts, item.productId)) return true;
+    if (item.variantId && (inList(offer.applicableProducts, item.variantId) || inList(offer.applicableProducts, `v:${item.variantId}`))) return true;
     if (inList(offer.applicableCategories, item.categoryId)) return true;
     if (inList(offer.applicableBrands, item.brandId)) return true;
     const hasTargets = offer.applicableProducts?.length || offer.applicableCategories?.length || offer.applicableBrands?.length;
@@ -173,43 +174,55 @@ class OfferService {
   }
 
   /**
-   * Get products for a flash sale — offer-linked products first, then high-discount fallback.
+   * Get products for a flash sale — only products explicitly linked to this offer.
    */
   async getFlashSaleProducts(offerId, limit = 10) {
     const productService = require('../../product/services/product.service');
     const offer = offerId ? await offerModel.findById(offerId) : null;
 
-    let offerProducts = [];
-
-    if (offer) {
-      // Fetch products explicitly linked to this offer
-      try {
-        const result = await productService.getProducts({ offer: offerId, limit });
-        offerProducts = result.products || [];
-      } catch { /* ignore */ }
-    }
-
-    // If we have enough, return
-    if (offerProducts.length >= limit) {
-      return offerProducts.slice(0, limit);
-    }
-
-    // Fill remaining with highest-discount products not already included
-    const existingIds = new Set(offerProducts.map(p => String(p.id)));
-    const remaining = limit - offerProducts.length;
+    if (!offer) return [];
 
     try {
-      const discountResult = await productService.getProducts({
-        sort: '-discountPercent',
-        minDiscount: 5,
-        limit: remaining + 20, // fetch extra to filter out duplicates
+      const result = await productService.getProducts({ offer: offerId, limit });
+      const products = (result.products || []).slice(0, limit);
+
+      const targetList = (offer.applicableProducts || []).map(String);
+      const hasTargets = targetList.length > 0;
+
+      return products.map(p => {
+        if (!hasTargets) return p;
+
+        const allVariantIds = (p.variants || []).map(v => String(v.id));
+        const matchingVariantIds = allVariantIds.filter(vid => targetList.includes(vid) || targetList.includes(`v:${vid}`));
+        const isWholeProductTargeted = targetList.includes(String(p.id));
+
+        // If whole product was targeted and NO specific variant was selected, keep all variants
+        if (isWholeProductTargeted && matchingVariantIds.length === 0) {
+          return p;
+        }
+
+        // If specific variants were targeted (or both product and variant were checked):
+        if (matchingVariantIds.length > 0) {
+          const filteredVariants = (p.variants || []).filter(v => matchingVariantIds.includes(String(v.id)));
+          const firstVar = filteredVariants[0];
+          return {
+            ...p,
+            price: Number(firstVar.price),
+            mrp: Number(firstVar.mrp || firstVar.price),
+            discount_percent: firstVar.discount_percent !== undefined ? firstVar.discount_percent : p.discount_percent,
+            stock: firstVar.stock !== undefined ? Number(firstVar.stock) : p.stock,
+            variants: filteredVariants,
+            defaultVariant: firstVar,
+            variantCount: filteredVariants.length,
+            hasVariants: filteredVariants.length > 1,
+            variantSummaries: (p.variantSummaries || []).filter(vs => matchingVariantIds.includes(String(vs.id))),
+          };
+        }
+
+        return p;
       });
-      const fallback = (discountResult.products || [])
-        .filter(p => !existingIds.has(String(p.id)))
-        .slice(0, remaining);
-      return [...offerProducts, ...fallback];
     } catch {
-      return offerProducts;
+      return [];
     }
   }
 

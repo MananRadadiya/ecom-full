@@ -7,7 +7,8 @@ import Link from 'next/link';
 import { 
   ArrowLeft, Package, Truck, CheckCircle2, 
   XCircle, RotateCcw, FileText, RefreshCw, 
-  ChevronRight, AlertCircle, ShoppingBag
+  ChevronRight, AlertCircle, ShoppingBag,
+  Timer, CreditCard, Wallet
 } from 'lucide-react';
 import apiClient from '@/lib/apiClient';
 import { formatPrice } from '@/lib/formatters';
@@ -45,10 +46,36 @@ export default function OrderDetailsPage({ params }) {
   const [actionLoading, setActionLoading] = useState(false);
   const [reviewProduct, setReviewProduct] = useState(null);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [countdown, setCountdown] = useState('');
+  const [isExpired, setIsExpired] = useState(false);
 
   useEffect(() => {
     fetchOrder();
   }, [orderId]);
+
+  // 24-hour countdown timer for unpaid online orders
+  useEffect(() => {
+    if (!order || order.paymentMethod !== 'online' || order.paymentStatus === 'paid' || order.status === 'cancelled') {
+      return;
+    }
+    const deadline = new Date(new Date(order.createdAt).getTime() + 24 * 60 * 60 * 1000);
+    const tick = () => {
+      const now = new Date();
+      const diff = deadline - now;
+      if (diff <= 0) {
+        setCountdown('00:00:00');
+        setIsExpired(true);
+        return;
+      }
+      const h = String(Math.floor(diff / 3600000)).padStart(2, '0');
+      const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
+      const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
+      setCountdown(`${h}:${m}:${s}`);
+    };
+    tick();
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
+  }, [order]);
 
   const fetchOrder = async () => {
     try {
@@ -100,47 +127,58 @@ export default function OrderDetailsPage({ params }) {
 
       for (const item of order.items) {
         try {
-          const res = await apiClient.get(`/products/${item.productId}`);
+          // productId comes from order item (already camelCase from snakeToCamel transform)
+          const pid = item.productId || item.product_id || item.product;
+          const res = await apiClient.get(`/products/${pid}`);
           const product = res.data;
           
-          if (!product || !product.is_active) {
+          // apiClient transforms keys: is_active → isActive, has_variants → hasVariants
+          if (!product || !product.isActive) {
             unavailableCount++;
             continue;
           }
 
           let stock = 0;
-          if (item.variantId && product.has_variants) {
+          if (item.variantId && product.hasVariants) {
             const variant = product.variants?.find(v => v.id === item.variantId);
-            stock = variant?.stock ?? 0;
+            stock = Number(variant?.stock ?? 0);
           } else {
-            stock = product.stock;
+            stock = Number(product.stock ?? 0);
           }
 
           if (stock > 0) {
             const addQty = Math.min(item.quantity, stock);
-            await addItem(item.productId, addQty, item.variantId);
-            addedCount++;
+            const addRes = await addItem(pid, addQty, item.variantId || null, { silent: true });
+            if (addRes && addRes.success !== false) {
+              addedCount++;
+            } else {
+              unavailableCount++;
+            }
           } else {
             unavailableCount++;
           }
-        } catch (err) {
-          console.error(`Failed to verify product ${item.productId}`, err);
+        } catch {
           unavailableCount++;
         }
       }
 
-      if (addedCount > 0) {
-        toast.success(`Added ${addedCount} items to your cart`);
-      }
-      if (unavailableCount > 0) {
-        toast.error(`${unavailableCount} items were unavailable and skipped`);
+      // Clear any prior toasts so only a single clean summary toast appears
+      toast.dismiss();
+
+      if (addedCount > 0 && unavailableCount === 0) {
+        toast.success(`Added ${addedCount} item${addedCount > 1 ? 's' : ''} to your cart`, { icon: '🛒' });
+      } else if (addedCount > 0 && unavailableCount > 0) {
+        toast.success(`Added ${addedCount} item${addedCount > 1 ? 's' : ''} (${unavailableCount} unavailable skipped)`, { icon: '🛒' });
+      } else {
+        toast.error('None of the items from this order are currently available');
       }
 
       if (addedCount > 0) {
         router.push('/cart');
       }
     } catch (error) {
-      console.error('Failed to reorder items', error);
+      toast.dismiss();
+      toast.error('Failed to reorder items');
     } finally {
       setActionLoading(false);
     }
@@ -175,11 +213,12 @@ export default function OrderDetailsPage({ params }) {
         description: `Order #${order.orderId || ''}`,
         order_id: payData.razorpayOrderId,
         prefill: {
-          name: user?.name || order?.shippingAddress?.name || '',
+          name: user?.name || order?.deliveryAddress?.name || '',
           email: user?.email || '',
-          contact: user?.mobile || order?.shippingAddress?.phone || '',
+          contact: user?.mobile || order?.deliveryAddress?.mobile || '',
         },
         theme: { color: '#18181b' },
+        retry: { enabled: false },
         handler: async (response) => {
           const verifyId = toast.loading('Verifying payment...');
           try {
@@ -190,7 +229,7 @@ export default function OrderDetailsPage({ params }) {
               razorpaySignature: response.razorpay_signature,
             });
             toast.success('Payment successful! Order confirmed.', { id: verifyId });
-            fetchOrder(); // Reload the order to reflect updated status
+            fetchOrder();
           } catch (verifyErr) {
             toast.error(verifyErr.message || 'Payment verification failed. Please contact support.', { id: verifyId });
           } finally {
@@ -199,7 +238,7 @@ export default function OrderDetailsPage({ params }) {
         },
         modal: {
           ondismiss: () => {
-            toast('Payment cancelled.', { icon: 'ℹ️' });
+            toast('Payment not completed. You can retry anytime or switch to Cash on Delivery.', { icon: 'ℹ️' });
             setActionLoading(false);
           },
         },
@@ -207,12 +246,27 @@ export default function OrderDetailsPage({ params }) {
 
       const razorpay = new window.Razorpay(options);
       razorpay.on('payment.failed', (resp) => {
-        toast.error(resp.error?.description || 'Payment failed. Please try again.');
-        setActionLoading(false);
+        toast.error(resp.error?.description || 'Payment failed. You can retry or switch to Cash on Delivery.');
+        // Force-close the Razorpay modal — ondismiss handles cleanup
+        razorpay.close();
       });
       razorpay.open();
     } catch (err) {
       toast.error(err.message || 'Failed to initialize payment');
+      setActionLoading(false);
+    }
+  };
+
+  const handleSwitchToCOD = async () => {
+    try {
+      setActionLoading(true);
+      const internalOrderId = order?._id || order?.id;
+      await orderService.switchToCOD(internalOrderId);
+      toast.success('Switched to Cash on Delivery! Order confirmed.');
+      fetchOrder();
+    } catch (err) {
+      toast.error(err.message || 'Failed to switch payment method');
+    } finally {
       setActionLoading(false);
     }
   };
@@ -253,6 +307,7 @@ export default function OrderDetailsPage({ params }) {
   const isCancelled = order.status === 'cancelled';
   const isReturned = order.status === 'returned';
   const isRefunded = order.status === 'refunded';
+  const isAwaitingPayment = order.paymentMethod === 'online' && order.paymentStatus === 'pending' && !isCancelled;
 
   const getStatusColor = (status) => {
     if (['cancelled', 'returned', 'refunded'].includes(status)) {
@@ -280,25 +335,69 @@ export default function OrderDetailsPage({ params }) {
         {/* Left Column: Timeline & Items */}
         <div className="lg:col-span-2 space-y-6">
           
-          {/* Status Banner */}
-          <div className={`p-4 rounded-2xl border flex items-center justify-between ${getStatusColor(order.status)}`}>
-            <div>
-              <p className="text-sm font-medium opacity-80 uppercase tracking-wider mb-1">Order Status</p>
-              <h2 className="text-xl font-bold">{getStatusLabel(order.status)}</h2>
+          {/* Payment Pending Banner — shown for unpaid online orders */}
+          {isAwaitingPayment && (
+            <div className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-5 sm:p-6">
+              <div className="flex items-start gap-3 mb-4">
+                <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+                  <AlertCircle size={22} className="text-amber-600" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-amber-900">Payment Pending</h2>
+                  <p className="text-sm text-amber-700 mt-0.5">
+                    {isExpired
+                      ? 'The 24-hour payment window has expired. This order will be automatically cancelled.'
+                      : 'Complete your payment or switch to Cash on Delivery to confirm your order.'
+                    }
+                  </p>
+                </div>
+              </div>
+
+              {/* Countdown Timer */}
+              {!isExpired && countdown && (
+                <div className="flex items-center gap-2 mb-5 px-4 py-2.5 bg-white/70 rounded-xl border border-amber-200 w-fit">
+                  <Timer size={16} className="text-amber-600" />
+                  <span className="text-sm font-medium text-amber-800">Time remaining:</span>
+                  <span className="font-mono font-bold text-amber-900 text-base tracking-wider">{countdown}</span>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              {!isExpired && (
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <button
+                    onClick={handlePayNow}
+                    disabled={actionLoading}
+                    className="flex-1 flex items-center justify-center gap-2 py-3 px-5 bg-amber-900 text-white rounded-xl font-bold hover:bg-amber-800 transition-colors disabled:opacity-50"
+                  >
+                    <CreditCard size={18} />
+                    {actionLoading ? 'Please wait...' : 'Pay Online Now'}
+                  </button>
+                  <button
+                    onClick={handleSwitchToCOD}
+                    disabled={actionLoading}
+                    className="flex-1 flex items-center justify-center gap-2 py-3 px-5 bg-white text-amber-900 border-2 border-amber-300 rounded-xl font-bold hover:bg-amber-50 transition-colors disabled:opacity-50"
+                  >
+                    <Wallet size={18} />
+                    {actionLoading ? 'Please wait...' : 'Switch to Cash on Delivery'}
+                  </button>
+                </div>
+              )}
             </div>
-            {order.paymentMethod === 'online' && ['pending', 'failed'].includes(order.paymentStatus) && !isCancelled && !isReturned && (
-              <button 
-                onClick={handlePayNow}
-                disabled={actionLoading}
-                className="btn btn-primary px-5 sm:px-6 shadow-sm hover:shadow-md transition-shadow font-semibold"
-              >
-                {actionLoading ? 'Please wait...' : 'Pay Now'}
-              </button>
-            )}
-            {order.status === 'delivered' && <CheckCircle2 size={32} className="opacity-50 hidden sm:block" />}
-            {order.status === 'out_for_delivery' && <Truck size={32} className="opacity-50 hidden sm:block" />}
-            {(isCancelled || isReturned) && <XCircle size={32} className="opacity-50 hidden sm:block" />}
-          </div>
+          )}
+
+          {/* Status Banner (shown when NOT awaiting payment) */}
+          {!isAwaitingPayment && (
+            <div className={`p-4 rounded-2xl border flex items-center justify-between ${getStatusColor(order.status)}`}>
+              <div>
+                <p className="text-sm font-medium opacity-80 uppercase tracking-wider mb-1">Order Status</p>
+                <h2 className="text-xl font-bold">{getStatusLabel(order.status)}</h2>
+              </div>
+              {order.status === 'delivered' && <CheckCircle2 size={32} className="opacity-50 hidden sm:block" />}
+              {order.status === 'out_for_delivery' && <Truck size={32} className="opacity-50 hidden sm:block" />}
+              {(isCancelled || isReturned) && <XCircle size={32} className="opacity-50 hidden sm:block" />}
+            </div>
+          )}
 
           {/* Timeline (only show if not cancelled/returned early) */}
           {!isCancelled && !isReturned && !isRefunded && (
@@ -338,9 +437,16 @@ export default function OrderDetailsPage({ params }) {
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <Link href={`/product/${item.productId}`} className="font-medium text-ink hover:text-accent line-clamp-2 leading-snug">
-                      {item.name}
-                    </Link>
+                    <div className="flex flex-col items-start gap-1">
+                      <Link href={`/product/${item.productInfo?.slug || item.productId}`} className="font-medium text-ink hover:text-accent line-clamp-2 leading-snug">
+                        {item.name}
+                      </Link>
+                      {(item.variantName || item.packLabel || item.variant_name) && (
+                        <span className="inline-flex items-center text-xs text-muted font-medium bg-surface-2 px-2 py-0.5 rounded-md border border-line/60">
+                          {item.variantName || item.packLabel || item.variant_name}
+                        </span>
+                      )}
+                    </div>
                     <div className="mt-2 flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <span className="text-sm text-muted">Qty: {item.quantity}</span>

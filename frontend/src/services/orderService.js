@@ -27,6 +27,11 @@ const orderService = {
   async verifyPayment(payload) {
     return apiClient.post('/orders/payment/verify', payload);
   },
+
+  // Payment: switch an unpaid online order to Cash on Delivery
+  async switchToCOD(orderId) {
+    return apiClient.post(`/orders/${orderId}/payment/switch-cod`);
+  },
 };
 
 export default orderService;

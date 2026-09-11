@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { DatePicker } from '../../components/ui/date-picker';
 import apiClient from '../../lib/apiClient';
 import Pagination from '../../components/ui/Pagination';
+import { useConfirm } from '../../context/ConfirmContext';
 
 
 
@@ -15,6 +16,7 @@ const TYPE_CONFIG = {
 };
 
 export default function Coupons() {
+  const confirm = useConfirm();
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -100,8 +102,17 @@ export default function Coupons() {
     } catch (err) { toast.error(err.message || 'Failed to toggle'); }
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm('Delete this coupon?')) return;
+  const handleDelete = async (id, code) => {
+    const couponCode = code || coupons.find(c => (c.id || c._id) === id)?.code;
+    const ok = await confirm({
+      title: 'Delete Coupon',
+      message: couponCode
+        ? `Are you sure you want to delete coupon "${couponCode}"? This cannot be undone.`
+        : 'Are you sure you want to delete this coupon? This cannot be undone.',
+      confirmText: 'Delete Coupon',
+      confirmStyle: 'btn-danger',
+    });
+    if (!ok) return;
     try {
       await apiClient.delete(`/coupons/${id}`);
       setCoupons(prev => prev.filter(c => (c.id || c._id) !== id));
@@ -333,7 +344,7 @@ export default function Coupons() {
                       <button onClick={() => { setFormType(c.type); setModal({ mode: 'edit', data: c }); }} className="w-8 h-8 grid place-items-center rounded-lg hover:bg-surface-2 transition-colors text-muted hover:text-ink" title="Edit">
                         <Edit2 size={14} />
                       </button>
-                      <button onClick={() => handleDelete((c.id || c._id))} className="w-8 h-8 grid place-items-center rounded-lg hover:bg-surface-2 transition-colors text-muted hover:text-bad" title="Delete">
+                      <button onClick={() => handleDelete((c.id || c._id), c.code)} className="w-8 h-8 grid place-items-center rounded-lg hover:bg-surface-2 transition-colors text-muted hover:text-bad" title="Delete">
                         <Trash2 size={14} />
                       </button>
                     </div>

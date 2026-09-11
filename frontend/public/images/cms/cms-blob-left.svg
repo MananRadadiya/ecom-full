@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 340" fill="none">
+  <defs>
+    <linearGradient id="cms_blob_left_grad" x1="40" y1="20" x2="320" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDF3E9" />
+      <stop offset="50%" stop-color="#FCE9D8" />
+      <stop offset="100%" stop-color="#F7DFC9" />
+    </linearGradient>
+  </defs>
+  <!-- Organic fluid peach backdrop blob for plant on books -->
+  <path
+    d="M 12 180 C 8 95, 75 18, 170 12 C 265 6, 345 78, 350 165 C 355 245, 290 325, 205 332 C 115 340, 16 270, 12 180 Z"
+    fill="url(#cms_blob_left_grad)"
+  />
+</svg>

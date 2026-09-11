@@ -21,6 +21,8 @@ export default function ImageUploader({
   circular   = false,
   maxFiles   = 10,
   aspectRatio,       // '16:5' | '1:1' | 'free' | etc
+  previewType,
+  previewContext,
 }) {
   const [dragOver,      setDragOver]      = useState(false);
   const [editorOpen,    setEditorOpen]    = useState(false);
@@ -32,7 +34,11 @@ export default function ImageUploader({
 
   const inputRef = useRef(null);
 
-  const isBanner = !circular && aspectRatio === '16:5';
+  const isBanner = !circular && (
+    aspectRatio === '16:5' ||
+    ['16:9', '16:7', '16:10', '21:9', '4:3'].includes(aspectRatio) ||
+    ['homepage', 'category', 'offer', 'popup', 'banner'].includes(previewType)
+  );
 
   /* ── Drag / drop / select ──────────────────────────────────── */
   const handleDragOver = useCallback((e) => { e.preventDefault(); e.stopPropagation(); setDragOver(true); }, []);
@@ -155,9 +161,13 @@ export default function ImageUploader({
 
   /* ── Render helpers ───────────────────────────────────────── */
 
-  // Banner image card — full-width strip
+  // Banner image card — full-width strip with dynamic aspect ratio
+  const bannerAspectCss = (aspectRatio && aspectRatio !== 'free')
+    ? aspectRatio.replace(':', '/')
+    : '16/9';
+
   const BannerCard = ({ src, onEdit, onRemove, badge }) => (
-    <div className="relative group rounded-lg overflow-hidden border border-line" style={{ aspectRatio: '16/5', background: 'var(--surface-3)' }}>
+    <div className="relative group rounded-lg overflow-hidden border border-line" style={{ aspectRatio: bannerAspectCss, background: 'var(--surface-3)' }}>
       <img src={src} alt="" className="w-full h-full object-cover" />
       {/* Hover overlay */}
       <div className="absolute inset-0 bg-ink/0 group-hover:bg-ink/40 transition-colors flex items-center justify-center gap-2">
@@ -341,7 +351,9 @@ export default function ImageUploader({
         onClose={handleEditorClose}
         onConfirm={handleEditorConfirm}
         circular={circular}
-        aspectRatio={circular ? '1:1' : (aspectRatio || 'free')}
+        aspectRatio={circular ? '1:1' : (aspectRatio || '16:9')}
+        previewType={previewType}
+        previewContext={previewContext}
       />
 
       {/* Batch progress chip */}

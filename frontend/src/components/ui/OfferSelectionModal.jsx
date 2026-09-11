@@ -286,9 +286,8 @@ export default function OfferSelectionModal({ isOpen, onClose, availableOffers, 
 
       {/* Modal Content */}
       <div
-        className="offer-modal relative w-full sm:max-w-4xl bg-paper rounded-t-3xl sm:rounded-3xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.3)] border border-line-strong/10 flex flex-col max-h-[85vh]"
+        className="relative w-full sm:max-w-4xl bg-paper rounded-t-3xl sm:rounded-3xl shadow-[0_20px_60px_-15px_rgba(0,0,0,0.3)] border border-line-strong/10 flex flex-col max-h-[85vh] overflow-hidden animate-offer-modal-in"
         onClick={(e) => e.stopPropagation()}
-        style={{ animation: 'offerModalIn 0.35s cubic-bezier(0.22,1,0.36,1) both' }}
       >
         {/* Confetti inside modal */}
         <ModalConfetti trigger={confettiKey} />
@@ -311,7 +310,7 @@ export default function OfferSelectionModal({ isOpen, onClose, availableOffers, 
 
         {/* Success banner when offer applied */}
         {justApplied && !justRemoved && (
-          <div className="offer-success-banner">
+          <div className="flex items-center justify-center gap-2 py-3 px-4 bg-[linear-gradient(90deg,oklch(0.50_0.13_145),oklch(0.55_0.11_155))] text-white text-[0.8125rem] font-semibold animate-offer-success-in">
             <Sparkles size={16} />
             <span>Offer applied successfully!</span>
           </div>
@@ -319,7 +318,7 @@ export default function OfferSelectionModal({ isOpen, onClose, availableOffers, 
 
         {/* Sad banner when offer removed */}
         {justRemoved && (
-          <div className="offer-removed-banner">
+          <div className="flex items-center justify-center gap-2 py-3 px-4 bg-[linear-gradient(90deg,oklch(0.52_0.02_250),oklch(0.58_0.03_240))] text-[oklch(0.92_0.01_250)] text-[0.8125rem] font-semibold animate-offer-removed-in">
             <CloudRain size={16} />
             <span>Offer removed… maybe next time!</span>
           </div>
@@ -336,18 +335,28 @@ export default function OfferSelectionModal({ isOpen, onClose, availableOffers, 
                 const isAutoApplied = isApplied && !isManual;
                 const isEligible = offer.eligible;
 
+                const cardStatusClass = isApplied
+                  ? 'border-[oklch(0.72_0.10_145)] bg-[oklch(0.96_0.025_145)] shadow-[0_4px_16px_-4px_oklch(0.5_0.12_145_/_0.15)]'
+                  : isEligible
+                  ? 'border-[oklch(0.78_0.06_42)] bg-[oklch(0.98_0.008_42)] hover:border-accent hover:shadow-[0_4px_20px_-6px_oklch(0.5_0.14_42_/_0.15)]'
+                  : 'border-line opacity-70';
+
                 return (
                   <div
                     key={offer.id}
-                    className={`offer-card ${isApplied ? 'offer-card--applied' : isEligible ? 'offer-card--eligible' : 'offer-card--locked'} ${wasJustApplied ? 'offer-card--celebrate' : ''}`}
+                    className={`relative overflow-hidden p-5 rounded-2xl border-[1.5px] text-sm flex flex-col gap-2.5 transition-all duration-300 ease-out h-full bg-paper ${cardStatusClass} ${wasJustApplied ? 'animate-offer-celebrate' : ''}`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex-1">
-                        <div className="offer-card-title">
-                          {isApplied && <span className="offer-card-check"><Check size={14} /></span>}
+                        <div className="font-bold text-[0.9375rem] flex items-center gap-2 leading-[1.3] text-ink">
+                          {isApplied && (
+                            <span className="inline-flex items-center justify-center w-[22px] h-[22px] rounded-full bg-[oklch(0.50_0.13_145)] text-white shrink-0">
+                              <Check size={14} />
+                            </span>
+                          )}
                           {offer.title}
                         </div>
-                        <div className="offer-card-type">
+                        <div className="text-xs font-semibold text-accent mt-0.5 tracking-[0.02em]">
                           {offer.type === 'bogo' ? (
                             `Buy ${offer.buyQuantity || 1} Get ${offer.getQuantity || 1} Free`
                           ) : offer.type === 'combo' || offer.type === 'bundle' ? (
@@ -364,29 +373,29 @@ export default function OfferSelectionModal({ isOpen, onClose, availableOffers, 
 
                       {isApplied ? (
                         isManual ? (
-                          <button onClick={handleRemove} className="offer-card-btn offer-card-btn--remove">Remove</button>
+                          <button onClick={handleRemove} className="py-1.75 px-4 rounded-full text-[0.8125rem] font-semibold font-sans shrink-0 transition-all duration-200 ease-out cursor-pointer min-h-[36px] bg-transparent text-muted border border-line-strong hover:border-[oklch(0.70_0.12_20)] hover:text-[oklch(0.52_0.16_20)] hover:bg-[oklch(0.96_0.02_20)]">Remove</button>
                         ) : (
-                          <span className="offer-card-auto-badge">Auto-Applied</span>
+                          <span className="text-[0.6875rem] font-semibold text-[oklch(0.45_0.12_145)] bg-[oklch(0.92_0.03_145)] py-1 px-3 rounded-full shrink-0 whitespace-nowrap">Auto-Applied</span>
                         )
                       ) : isEligible ? (
-                        <button onClick={() => handleApply(offer.id)} className="offer-card-btn offer-card-btn--apply">Apply</button>
+                        <button onClick={() => handleApply(offer.id)} className="py-1.75 px-4 rounded-full text-[0.8125rem] font-semibold font-sans shrink-0 transition-all duration-200 ease-out cursor-pointer min-h-[36px] bg-ink text-paper hover:bg-accent hover:scale-104 hover:shadow-[0_4px_12px_-2px_oklch(0.5_0.14_42_/_0.3)]">Apply</button>
                       ) : (
-                        <button disabled className="offer-card-btn offer-card-btn--locked opacity-50 cursor-not-allowed bg-gray-200 text-gray-500">Locked</button>
+                        <button disabled className="py-1.75 px-4 rounded-full text-[0.8125rem] font-semibold font-sans shrink-0 min-h-[36px] opacity-50 cursor-not-allowed bg-surface-2 text-muted">Locked</button>
                       )}
                     </div>
 
                     <div className="mt-auto pt-3">
                       {isEligible ? (
-                        <p className={`offer-card-msg ${isApplied ? 'offer-card-msg--applied' : ''}`}>
+                        <p className={`text-xs font-medium text-[oklch(0.50_0.10_145)] leading-relaxed ${isApplied ? 'text-[oklch(0.45_0.12_145)] font-semibold' : ''}`}>
                           {isApplied ? (isAutoApplied ? '✓ Best offer applied • ' : '✓ Applied • ') : ''}{offer.message}
                         </p>
                       ) : (
                         <div>
-                          <p className="offer-card-msg offer-card-msg--locked">{offer.message}</p>
+                          <p className="text-xs font-medium text-muted mb-2 leading-relaxed">{offer.message}</p>
                           {offer.remainingAmount > 0 && (
-                            <div className="offer-card-progress">
+                            <div className="w-full h-[5px] rounded-full bg-line overflow-hidden">
                               <div
-                                className="offer-card-progress-fill"
+                                className="h-full rounded-full bg-muted transition-[width] duration-500 ease-out"
                                 style={{ width: `${Math.min(100, Math.max(0, 100 - (offer.remainingAmount / offer.minPurchase) * 100))}%` }}
                               />
                             </div>

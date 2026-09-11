@@ -6,19 +6,20 @@ const authorize = require('../../../common/middleware/authorize');
 const validate = require('../../../common/middleware/validate');
 const { ROLES } = require('../../../common/constants');
 const { updateSettingsSchema, slotSchema, updateSlotSchema } = require('../validators/settings.validator');
+const audit = require('../../../common/middleware/auditLogger');
 
 const admin = [authenticate, authorize(ROLES.ADMIN)];
 
-// â”€â”€â”€ Public: storefront settings (delivery config + active slots) â”€â”€
+// Public: storefront settings (delivery config + active slots)
 router.get('/public', c.getPublicSettings);
 
-// â”€â”€â”€ Admin: settings â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Admin: settings
 router.get('/', ...admin, c.getSettings);
-router.put('/', ...admin, validate(updateSettingsSchema), c.updateSettings);
+router.put('/', ...admin, validate(updateSettingsSchema), audit('settings', 'update'), c.updateSettings);
 
-// â”€â”€â”€ Admin: delivery slot management â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-router.post('/slots', ...admin, validate(slotSchema), c.addSlot);
-router.put('/slots/:slotId', ...admin, validate(updateSlotSchema), c.updateSlot);
-router.delete('/slots/:slotId', ...admin, c.deleteSlot);
+// Admin: delivery slot management
+router.post('/slots', ...admin, validate(slotSchema), audit('settings', 'create'), c.addSlot);
+router.put('/slots/:slotId', ...admin, validate(updateSlotSchema), audit('settings', 'update'), c.updateSlot);
+router.delete('/slots/:slotId', ...admin, audit('settings', 'delete'), c.deleteSlot);
 
 module.exports = router;

@@ -273,7 +273,7 @@ export default function ProductDetail() {
               </div>
               <div>
                 <div className="text-2xl font-bold text-ink tnum">{p.stock ?? 0} <span className="text-sm text-muted font-normal">/ {p.unit || 'units'}</span></div>
-                <div className={`text-xs font-semibold ${sc.text}`}>{sc.label}</div>
+                <div className={`text-xs font-semibold ${sc.text}`}>{sc.label} {hasVariants ? '• Total across variants' : ''}</div>
               </div>
             </div>
             {/* Stock bar */}

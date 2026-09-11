@@ -6,6 +6,7 @@ const authorize = require('../../../common/middleware/authorize');
 const validate = require('../../../common/middleware/validate');
 const { createCategorySchema, updateCategorySchema } = require('../validators/category.validator');
 const { ROLES } = require('../../../common/constants');
+const audit = require('../../../common/middleware/auditLogger');
 const admin = [authenticate, authorize(ROLES.ADMIN)];
 
 // Public
@@ -17,8 +18,8 @@ router.get('/slug/:slug', c.getCategoryBySlug);
 router.get('/:id', c.getCategoryById);
 
 // Admin only
-router.post('/', ...admin, validate(createCategorySchema), c.createCategory);
-router.put('/:id', ...admin, validate(updateCategorySchema), c.updateCategory);
-router.delete('/:id', ...admin, c.deleteCategory);
+router.post('/', ...admin, validate(createCategorySchema), audit('categories', 'create'), c.createCategory);
+router.put('/:id', ...admin, validate(updateCategorySchema), audit('categories', 'update'), c.updateCategory);
+router.delete('/:id', ...admin, audit('categories', 'delete'), c.deleteCategory);
 
 module.exports = router;

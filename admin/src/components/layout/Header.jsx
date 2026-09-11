@@ -4,6 +4,7 @@ import { Menu, Search, Bell, LogOut, Clock, ArrowUpLeft, Package, ShoppingBag, U
 import { useAdminSearch } from '../../hooks/useAdminSearch';
 import { useAuth } from '../../context/AuthContext';
 import { usePermissions } from '../../hooks/usePermissions';
+import FallbackImage from '../ui/FallbackImage';
 
 export default function Header({ collapsed, onToggleSidebar }) {
   const { user, logout } = useAuth();
@@ -215,7 +216,12 @@ export default function Header({ collapsed, onToggleSidebar }) {
                                 onMouseEnter={e => { e.currentTarget.style.background = 'var(--surface-2)'; e.currentTarget.style.borderColor = 'var(--line)'; }}
                                 onMouseLeave={e => { e.currentTarget.style.background = ''; e.currentTarget.style.borderColor = 'transparent'; }}
                               >
-                                {p.thumbnail && <img src={p.thumbnail} alt="" className="w-8 h-8 rounded-md object-cover" style={{ border: '1px solid var(--line)' }} />}
+                                <FallbackImage
+                                  src={p.thumbnail}
+                                  alt={p.name}
+                                  className="w-8 h-8 rounded-md object-cover shrink-0"
+                                  style={{ border: '1px solid var(--line)' }}
+                                />
                                 <div className="min-w-0">
                                   <div className="text-sm font-medium truncate" style={{ color: 'var(--ink)' }}>{p.name}</div>
                                   <div className="text-xs" style={{ color: 'var(--muted)' }}>Stock: {p.stock}</div>

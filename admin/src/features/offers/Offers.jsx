@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Zap, Plus, X, Edit2, Trash2, Pause, Play, Search, Percent, DollarSign, Tag, Gift, Flame, PartyPopper, ShoppingBag, Layers, Package, Crown, CalendarDays, CheckCircle2, Clock, ChevronLeft, ChevronRight, ArrowRight, Hash, TrendingUp, Eye, Target, Image as ImageIcon, Sparkles } from 'lucide-react';
+import { Zap, Plus, X, Edit2, Trash2, Pause, Play, Search, Percent, DollarSign, Tag, Gift, Flame, PartyPopper, ShoppingBag, Layers, Package, Crown, CalendarDays, CheckCircle2, Clock, ChevronLeft, ChevronRight, ChevronDown, ArrowRight, Hash, TrendingUp, Eye, Target, Image as ImageIcon, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import apiClient from '../../lib/apiClient';
 import Pagination from '../../components/ui/Pagination';
 import ImageUploader from '../../components/ui/ImageUploader';
+import { useConfirm } from '../../context/ConfirmContext';
 
 // ── Offer type configuration ──
 const OFFER_TYPES = [
@@ -26,6 +27,7 @@ const parseIds = (str) => (str || '').split(',').map(s => s.trim()).filter(Boole
 const joinIds = (arr) => (arr || []).join(', ');
 
 export default function Offers() {
+  const confirm = useConfirm();
   const [offers, setOffers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filterType, setFilterType] = useState('all');
@@ -42,6 +44,88 @@ export default function Offers() {
   const [brands, setBrands] = useState([]);
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
+  const [targetSearch, setTargetSearch] = useState('');
+  const [expandedProductIds, setExpandedProductIds] = useState(new Set());
+
+  const toggleExpandProduct = (id) => {
+    setExpandedProductIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const [selectedTargetIds, setSelectedTargetIds] = useState(new Set());
+
+  useEffect(() => {
+    if (modal?.data) {
+      const list = ['combo', 'bundle'].includes(formType)
+        ? (modal.data.bundleProducts || [])
+        : (modal.data.applicableProducts || []);
+      setSelectedTargetIds(new Set((list || []).map(String)));
+    } else {
+      setSelectedTargetIds(new Set());
+    }
+  }, [modal, formType]);
+
+  const handleToggleProduct = (p) => {
+    setSelectedTargetIds(prev => {
+      const next = new Set(prev);
+      const pId = String(p.id || p._id);
+      const variants = p.variants || [];
+
+      if (variants.length === 0) {
+        if (next.has(pId)) next.delete(pId);
+        else next.add(pId);
+        return next;
+      }
+
+      const allSelected = variants.every(v => next.has(`v:${v.id}`) || next.has(String(v.id)) || next.has(pId));
+
+      if (allSelected) {
+        next.delete(pId);
+        variants.forEach(v => {
+          next.delete(`v:${v.id}`);
+          next.delete(String(v.id));
+        });
+      } else {
+        next.delete(pId);
+        variants.forEach(v => {
+          next.delete(String(v.id));
+          next.add(`v:${v.id}`);
+        });
+      }
+      return next;
+    });
+  };
+
+  const handleToggleVariant = (p, v) => {
+    setSelectedTargetIds(prev => {
+      const next = new Set(prev);
+      const pId = String(p.id || p._id);
+      const variants = p.variants || [];
+      const vKey = `v:${v.id}`;
+
+      // If whole product was previously checked, expand to explicit variant IDs
+      if (next.has(pId)) {
+        next.delete(pId);
+        variants.forEach(otherV => {
+          next.delete(String(otherV.id));
+          next.add(`v:${otherV.id}`);
+        });
+      }
+
+      const wasSelected = next.has(vKey) || next.has(String(v.id));
+      if (wasSelected) {
+        next.delete(vKey);
+        next.delete(String(v.id));
+      } else {
+        next.add(vKey);
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     apiClient.get('/brands').then(res => setBrands(res.data || [])).catch(() => {});
@@ -136,8 +220,17 @@ export default function Offers() {
     } catch (err) { toast.error(err.message || 'Failed to toggle'); }
   };
 
-  const removeOffer = async (id) => {
-    if (!confirm('Delete this offer?')) return;
+  const removeOffer = async (id, title) => {
+    const offerTitle = title || offers.find(o => (o.id || o._id) === id)?.title;
+    const ok = await confirm({
+      title: 'Delete Offer',
+      message: offerTitle
+        ? `Are you sure you want to delete "${offerTitle}"? This cannot be undone.`
+        : 'Are you sure you want to delete this offer? This cannot be undone.',
+      confirmText: 'Delete Offer',
+      confirmStyle: 'btn-danger',
+    });
+    if (!ok) return;
     try {
       await apiClient.delete(`/offers/${id}`);
       setOffers(prev => prev.filter(o => (o.id || o._id) !== id));
@@ -162,10 +255,14 @@ export default function Offers() {
       endDate: fd.get('endDate'),
       isActive: fd.get('isActive') === 'on',
       sortOrder: Number(fd.get('sortOrder')) || 0,
-      applicableBrands: parseIds(fd.get('applicableBrands')),
-      applicableCategories: parseIds(fd.get('applicableCategories')),
-      applicableProducts: parseIds(fd.get('applicableProducts')),
-      bundleProducts: parseIds(fd.get('bundleProducts')),
+      applicableBrands: Array.from(new Set(fd.getAll('applicableBrands').map(s => String(s).trim()).filter(Boolean))),
+      applicableCategories: Array.from(new Set(fd.getAll('applicableCategories').map(s => String(s).trim()).filter(Boolean))),
+      applicableProducts: ['combo', 'bundle', 'flashSale', 'festival', 'bogo'].includes(formType)
+        ? Array.from(selectedTargetIds)
+        : Array.from(new Set(fd.getAll('applicableProducts').map(s => String(s).trim()).filter(Boolean))),
+      bundleProducts: ['combo', 'bundle'].includes(formType)
+        ? Array.from(selectedTargetIds)
+        : Array.from(new Set(fd.getAll('bundleProducts').map(s => String(s).trim()).filter(Boolean))),
     };
     if (formType === 'bogo') {
       body.buyQuantity = Number(fd.get('buyQuantity')) || 1;
@@ -425,7 +522,7 @@ export default function Offers() {
       }
 
       const seed = Math.floor(Math.random() * 999999);
-      const promptText = `panoramic e-commerce advertising banner for ${title || 'Special Grocery Offer'}, ${visualTheme}, wide 16:5 aspect ratio, clean vibrant colors, hyperrealistic 8k, award winning commercial food photography`;
+      const promptText = `panoramic e-commerce advertising banner for ${title || 'Special Grocery Offer'}, ${visualTheme}, wide 16:7 aspect ratio, clean vibrant colors, hyperrealistic 8k, award winning commercial food photography`;
       const generatedUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText)}?width=1200&height=375&nologo=true&seed=${seed}&model=flux`;
 
       // Try fetching FLUX AI image with 6s timeout
@@ -752,7 +849,7 @@ export default function Offers() {
                             <Edit2 size={14} />
                           </button>
                           <button
-                            onClick={() => removeOffer((o.id || o._id))}
+                            onClick={() => removeOffer((o.id || o._id), o.title)}
                             className="w-8 h-8 grid place-items-center rounded-lg hover:bg-surface-2 transition-colors text-muted hover:text-bad"
                             title="Delete Offer"
                           >
@@ -894,9 +991,9 @@ export default function Offers() {
                       }
                     }}
                     multiple={false}
-                    aspectRatio="16:5"
+                    aspectRatio="16:7"
                     label="Upload offer banner image"
-                    hint="Wide banner image (16:5 ratio or 1200x400 recommended)"
+                    hint="Offer card banner — 1200×525px (16:7 ratio) recommended"
                   />
 
                   <div className="mt-3">
@@ -1000,23 +1097,180 @@ export default function Offers() {
                         </div>
                       </div>
                     )}
-                    {['combo', 'bundle', 'flashSale', 'festival', 'bogo'].includes(formType) && (
-                      <div>
-                        <label className="block text-xs font-bold text-muted uppercase tracking-wider mb-2">
-                          Select Products {['combo', 'bundle'].includes(formType) ? '*' : '(Optional)'}
-                        </label>
-                        <div className="max-h-60 overflow-y-auto border border-line rounded bg-surface-2 p-2 flex flex-col gap-1">
-                          {products.map(p => (
-                            <label key={p.id || p._id} className="flex items-center gap-3 text-sm p-1.5 hover:bg-surface-3 cursor-pointer rounded">
-                              <input type="checkbox" name={['combo', 'bundle'].includes(formType) ? 'bundleProducts' : 'applicableProducts'} value={p.id || p._id} defaultChecked={d.bundleProducts?.includes(p.id || p._id) || d.applicableProducts?.includes(p.id || p._id)} className="accent-[var(--accent)]" />
-                              {p.image && <img src={p.image} alt="" className="w-8 h-8 rounded object-cover" />}
-                              <span className="font-medium text-ink flex-1 truncate">{p.name}</span>
-                              <span className="text-muted text-xs whitespace-nowrap">₹{p.price}</span>
-                            </label>
+                    {['combo', 'bundle', 'flashSale', 'festival', 'bogo'].includes(formType) && (() => {
+                      const fieldName = ['combo', 'bundle'].includes(formType) ? 'bundleProducts' : 'applicableProducts';
+
+                      const filteredTargetProducts = products.filter(p => {
+                        if (!targetSearch.trim()) return true;
+                        const query = targetSearch.toLowerCase().trim();
+                        if (p.name?.toLowerCase().includes(query)) return true;
+                        if (p.brand?.name?.toLowerCase().includes(query)) return true;
+                        if (p.category?.name?.toLowerCase().includes(query)) return true;
+                        if (p.variants?.some(v => (v.name || v.pack_label)?.toLowerCase().includes(query))) return true;
+                        return false;
+                      });
+
+                      return (
+                        <div className="flex flex-col gap-2">
+                          {/* Hidden inputs to guarantee FormData serialization */}
+                          {Array.from(selectedTargetIds).map(id => (
+                            <input key={id} type="hidden" name={fieldName} value={id} />
                           ))}
+
+                          <div className="flex items-center justify-between">
+                            <label className="block text-xs font-bold text-muted uppercase tracking-wider">
+                              Select Products &amp; Variants {['combo', 'bundle'].includes(formType) ? '*' : '(Optional)'}
+                            </label>
+                            <span className="text-[11px] text-muted">
+                              {selectedTargetIds.size > 0 ? `${selectedTargetIds.size} target${selectedTargetIds.size === 1 ? '' : 's'} active` : 'All items eligible (no restrictions)'}
+                            </span>
+                          </div>
+
+                          {/* Search products & variants */}
+                          <div className="relative">
+                            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+                            <input
+                              type="text"
+                              placeholder="Filter products or variant sizes (e.g. 1 Litre, 500g, Oil)..."
+                              value={targetSearch}
+                              onChange={e => setTargetSearch(e.target.value)}
+                              className="form-input pl-8 py-1.5 text-xs w-full"
+                            />
+                            {targetSearch && (
+                              <button
+                                type="button"
+                                onClick={() => setTargetSearch('')}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink text-xs font-bold"
+                              >
+                                ×
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Product and Variant List */}
+                          <div className="max-h-72 overflow-y-auto border border-line rounded bg-surface-2 p-2 flex flex-col gap-1.5">
+                            {filteredTargetProducts.map(p => {
+                              const pId = String(p.id || p._id);
+                              const variants = p.variants || [];
+                              const hasVars = variants.length > 0;
+
+                              const isVariantSelected = (v) => {
+                                const vKey = `v:${v.id}`;
+                                return selectedTargetIds.has(vKey) || selectedTargetIds.has(String(v.id)) || selectedTargetIds.has(pId);
+                              };
+
+                              const selectedVarsCount = hasVars ? variants.filter(v => isVariantSelected(v)).length : 0;
+                              const areAllSelected = hasVars ? (selectedVarsCount === variants.length && variants.length > 0) : selectedTargetIds.has(pId);
+                              const areSomeSelected = hasVars ? (selectedVarsCount > 0 && selectedVarsCount < variants.length) : false;
+                              const isParentChecked = areAllSelected;
+                              const isExpanded = expandedProductIds.has(p.id || p._id) || targetSearch.trim().length > 0 || areSomeSelected || areAllSelected;
+                              const pImg = p.thumbnail || p.image || (p.images && p.images[0]);
+
+                              const prices = hasVars ? variants.map(v => Number(v.price)).filter(n => !isNaN(n)) : [Number(p.price) || 0];
+                              const minPrice = prices.length ? Math.min(...prices) : (p.price || 0);
+                              const maxPrice = prices.length ? Math.max(...prices) : (p.price || 0);
+                              const priceDisplay = minPrice === maxPrice ? `₹${minPrice}` : `₹${minPrice} – ₹${maxPrice}`;
+
+                              return (
+                                <div key={pId} className={`border rounded-lg p-2 transition-all ${areAllSelected || areSomeSelected ? 'border-orange-300 bg-orange-50/20' : 'border-line/60 bg-paper'}`}>
+                                  {/* Main Product Row */}
+                                  <div className="flex items-center gap-2.5">
+                                    <input
+                                      type="checkbox"
+                                      checked={isParentChecked}
+                                      onChange={() => handleToggleProduct(p)}
+                                      id={`target-prod-${pId}`}
+                                      className="accent-[var(--accent)] w-4 h-4 rounded cursor-pointer shrink-0"
+                                    />
+                                    {pImg ? (
+                                      <img src={pImg} alt="" className="w-8 h-8 rounded object-cover shrink-0 border border-line/40" />
+                                    ) : null}
+                                    <label htmlFor={`target-prod-${pId}`} className="font-medium text-xs text-ink flex-1 truncate cursor-pointer select-none">
+                                      {p.name}
+                                      {p.brand?.name && <span className="text-[10px] text-muted ml-1.5 font-normal">({p.brand.name})</span>}
+                                    </label>
+
+                                    {/* Selection status badge */}
+                                    {areSomeSelected && (
+                                      <span className="text-[10px] font-bold text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded border border-amber-300 shrink-0">
+                                        {selectedVarsCount} of {variants.length} selected
+                                      </span>
+                                    )}
+                                    {areAllSelected && hasVars && (
+                                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded border border-emerald-300 shrink-0">
+                                        All {variants.length} selected
+                                      </span>
+                                    )}
+
+                                    {/* Variant Badge & Expand Toggle */}
+                                    {hasVars && (
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleExpandProduct(p.id || p._id)}
+                                        className="px-2 py-0.5 rounded text-[10px] font-semibold bg-surface-2 hover:bg-surface-3 text-muted hover:text-ink border border-line flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                                      >
+                                        <span>{variants.length} variants</span>
+                                        <ChevronDown size={12} className={`transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
+                                      </button>
+                                    )}
+
+                                    <span className="text-ink text-xs font-semibold whitespace-nowrap shrink-0 tnum">
+                                      {priceDisplay}
+                                    </span>
+                                  </div>
+
+                                  {/* Variants Breakdown */}
+                                  {hasVars && isExpanded && (
+                                    <div className="mt-2 pt-2 border-t border-line/40 pl-6 flex flex-col gap-1">
+                                      <div className="text-[10px] font-bold uppercase tracking-wider text-muted mb-0.5 flex items-center justify-between">
+                                        <span>Variants ({variants.length})</span>
+                                        <span className="text-[9px] font-normal text-muted/80">Tick only the variants you want on sale</span>
+                                      </div>
+                                      {variants.map(v => {
+                                        const isChecked = isVariantSelected(v);
+                                        const vLabel = v.pack_label || v.packLabel || v.name;
+                                        return (
+                                          <label
+                                            key={v.id}
+                                            className={`flex items-center gap-2 text-xs p-1.5 rounded cursor-pointer transition-colors border ${isChecked ? 'bg-orange-50/60 border-orange-200' : 'hover:bg-surface-2 border-transparent'}`}
+                                          >
+                                            <input
+                                              type="checkbox"
+                                              checked={isChecked}
+                                              onChange={() => handleToggleVariant(p, v)}
+                                              className="accent-[var(--accent)] w-3.5 h-3.5 rounded cursor-pointer shrink-0"
+                                            />
+                                            <span className="font-medium text-ink flex-1 truncate">
+                                              {vLabel}
+                                            </span>
+                                            <span className="text-muted text-[11px] font-medium tnum">
+                                              ₹{v.price}
+                                              {v.mrp && v.mrp > v.price ? (
+                                                <span className="line-through text-[10px] text-muted/70 ml-1">₹{v.mrp}</span>
+                                              ) : null}
+                                            </span>
+                                            {v.stock !== undefined && (
+                                              <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${v.stock > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
+                                                {v.stock > 0 ? `${v.stock} in stock` : 'Out of stock'}
+                                              </span>
+                                            )}
+                                          </label>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                            {filteredTargetProducts.length === 0 && (
+                              <div className="text-center py-4 text-xs text-muted">
+                                No products or variants matching "{targetSearch}"
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
                   </div>
                 )}
 

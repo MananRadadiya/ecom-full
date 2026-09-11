@@ -119,7 +119,10 @@ class CartService {
     }
 
     if (product.track_inventory && availableStock < quantity) {
-      throw ApiError.badRequest(`Only ${availableStock} units available`);
+      if (availableStock <= 0) {
+        throw ApiError.badRequest('This product is currently out of stock');
+      }
+      throw ApiError.badRequest(`Only ${availableStock} unit${availableStock === 1 ? '' : 's'} available in stock`);
     }
 
     const cart = await cartModel.getOrCreateCart(userId);
@@ -128,7 +131,10 @@ class CartService {
     if (existing) {
       const newQty = existing.quantity + quantity;
       if (product.track_inventory && availableStock < newQty) {
-        throw ApiError.badRequest(`Only ${availableStock} units available`);
+        if (availableStock <= 0) {
+          throw ApiError.badRequest('This product is currently out of stock');
+        }
+        throw ApiError.badRequest(`Only ${availableStock} unit${availableStock === 1 ? '' : 's'} available in stock`);
       }
       await cartModel.updateItem(existing.id, newQty, price, mrp);
     } else {
@@ -165,7 +171,10 @@ class CartService {
       }
       
       if (product?.track_inventory && availableStock < quantity) {
-        throw ApiError.badRequest(`Only ${availableStock} units available`);
+        if (availableStock <= 0) {
+          throw ApiError.badRequest('This product is currently out of stock');
+        }
+        throw ApiError.badRequest(`Only ${availableStock} unit${availableStock === 1 ? '' : 's'} available in stock`);
       }
       await cartModel.updateItem(itemId, quantity);
     }

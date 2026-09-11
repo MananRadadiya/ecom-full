@@ -14,26 +14,52 @@ class ReviewService {
     return reviewModel.getAllReviews(query);
   }
 
+  async getReviewStats() {
+    return reviewModel.getReviewStats();
+  }
+
   async createReview(userId, { productId, orderId, rating, title, comment, images }) {
     const existing = await reviewModel.findByProductAndUser(productId, userId);
     if (existing) throw ApiError.conflict('You have already reviewed this product');
 
-    if (!orderId) throw ApiError.badRequest('Order ID is required to submit a review');
+    let verified = false;
+    let finalOrderId = orderId || null;
 
-    const [orderRows] = await pool.query(
-      `SELECT o.id, o.status FROM orders o
-       JOIN order_items oi ON o.id = oi.order_id
-       WHERE o.id = ? AND o.user_id = ? AND oi.product_id = ?`,
-      [orderId, userId, productId]
-    );
-    if (!orderRows[0]) throw ApiError.forbidden('You can only review products you have purchased.');
-    if (orderRows[0].status !== 'delivered') {
-      throw ApiError.forbidden('You can only review products that have been delivered.');
+    if (finalOrderId) {
+      const [orderRows] = await pool.query(
+        `SELECT o.id, o.status FROM orders o
+         JOIN order_items oi ON o.id = oi.order_id
+         WHERE o.id = ? AND o.user_id = ? AND oi.product_id = ?`,
+        [finalOrderId, userId, productId]
+      );
+      if (orderRows[0] && orderRows[0].status === 'delivered') {
+        verified = true;
+      }
+    } else {
+      // Check if user has an existing delivered order for this product
+      const [orders] = await pool.query(
+        `SELECT o.id FROM orders o
+         JOIN order_items oi ON o.id = oi.order_id
+         WHERE o.user_id = ? AND oi.product_id = ? AND o.status = 'delivered'
+         LIMIT 1`,
+        [userId, productId]
+      );
+      if (orders[0]) {
+        finalOrderId = orders[0].id;
+        verified = true;
+      }
     }
 
     const review = await reviewModel.create({
-      productId, userId, orderId, rating, title, comment,
-      images: images || [], isVerifiedPurchase: true, status: 'pending',
+      productId,
+      userId,
+      orderId: finalOrderId,
+      rating: Number(rating) || 5,
+      title: title?.trim() || 'Customer Review',
+      comment: comment?.trim() || '',
+      images: images || [],
+      isVerifiedPurchase: verified,
+      status: 'approved',
     });
 
     await reviewModel.updateProductRating(productId);

@@ -5,6 +5,7 @@ const authenticate = require('../../../common/middleware/authenticate');
 const authorize = require('../../../common/middleware/authorize');
 const validate = require('../../../common/middleware/validate');
 const { ROLES } = require('../../../common/constants');
+const audit = require('../../../common/middleware/auditLogger');
 const {
   inSchema, outSchema, adjustmentSchema, logsQuerySchema, expiringQuerySchema,
 } = require('../validators/inventory.validator');
@@ -12,11 +13,11 @@ const {
 const admin = [authenticate, authorize(ROLES.ADMIN)];
 
 // ─── Stock movements (all admin, all audit-logged) ──
-router.post('/stock-in', ...admin, validate(inSchema), c.stockIn);
-router.post('/purchase', ...admin, validate(inSchema), c.purchase);
-router.post('/stock-out', ...admin, validate(outSchema), c.stockOut);
-router.post('/damage', ...admin, validate(outSchema), c.damage);
-router.post('/adjustment', ...admin, validate(adjustmentSchema), c.adjustment);
+router.post('/stock-in', ...admin, validate(inSchema), audit('inventory', 'create'), c.stockIn);
+router.post('/purchase', ...admin, validate(inSchema), audit('inventory', 'create'), c.purchase);
+router.post('/stock-out', ...admin, validate(outSchema), audit('inventory', 'update'), c.stockOut);
+router.post('/damage', ...admin, validate(outSchema), audit('inventory', 'update'), c.damage);
+router.post('/adjustment', ...admin, validate(adjustmentSchema), audit('inventory', 'update'), c.adjustment);
 
 // ─── Read ────────────────────────────────────────
 router.get('/logs', ...admin, validate(logsQuerySchema, 'query'), c.logs);

@@ -24,6 +24,9 @@ class ProductRepository {
         'SELECT * FROM product_variants WHERE product_id = ?', [product.id]
       );
       product.variants = variants;
+      if (variants.length > 0) {
+        product.stock = variants.reduce((sum, v) => sum + Number(v.stock || 0), 0);
+      }
     } else {
       product.variants = [];
     }
@@ -186,11 +189,39 @@ class ProductRepository {
         const offerWhere = [];
         if (categories.length > 0) offerWhere.push(`p.category_id IN (${categories.map(c => pool.escape(c)).join(',')})`);
         if (brands.length > 0) offerWhere.push(`p.brand_id IN (${brands.map(b => pool.escape(b)).join(',')})`);
-        if (combinedProducts.length > 0) offerWhere.push(`p.id IN (${combinedProducts.map(id => pool.escape(id)).join(',')})`);
+        if (combinedProducts.length > 0) {
+          const productIds = [];
+          const variantIds = [];
+          for (const item of combinedProducts) {
+            const str = String(item).trim();
+            if (str.startsWith('v:')) {
+              const vid = Number(str.slice(2));
+              if (!isNaN(vid)) variantIds.push(vid);
+            } else {
+              const pid = Number(str);
+              if (!isNaN(pid)) productIds.push(pid);
+            }
+          }
+
+          const targetConds = [];
+          if (productIds.length > 0) {
+            targetConds.push(`p.id IN (${productIds.map(id => pool.escape(id)).join(',')})`);
+          }
+          if (variantIds.length > 0) {
+            targetConds.push(`EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = p.id AND pv.id IN (${variantIds.map(id => pool.escape(id)).join(',')}))`);
+          }
+          if (targetConds.length > 0) {
+            offerWhere.push(`(${targetConds.join(' OR ')})`);
+          }
+        }
 
         if (offerWhere.length > 0) {
           where += ` AND (${offerWhere.join(' OR ')})`;
+        } else {
+          where += ' AND 1=0';
         }
+      } else {
+        where += ' AND 1=0';
       }
     }
 
@@ -375,6 +406,10 @@ class ProductRepository {
       await pool.query(
         'UPDATE product_variants SET stock = stock + ? WHERE id = ? AND product_id = ?',
         [quantity, variantId, productId]
+      );
+      await pool.query(
+        'UPDATE products SET stock = (SELECT COALESCE(SUM(stock), 0) FROM product_variants WHERE product_id = ?) WHERE id = ?',
+        [productId, productId]
       );
     } else {
       await pool.query(

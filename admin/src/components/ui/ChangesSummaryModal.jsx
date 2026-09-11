@@ -1,4 +1,5 @@
 import { X, ArrowRight, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { createPortal } from 'react-dom';
 
 /**
  * A premium diff-style modal that shows:
@@ -34,10 +35,17 @@ export default function ChangesSummaryModal({
     return <span className="text-ink">{val}</span>;
   };
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto" onClick={onCancel}>
-      <div className="fixed inset-0 bg-surface-2/80 backdrop-blur-sm animate-fade-in pointer-events-none" />
-      <div className="flex min-h-full items-center justify-center p-4">
+  return createPortal(
+    <div
+      className="fixed inset-0 overflow-y-auto"
+      onClick={onCancel}
+      style={{ zIndex: 200000 }}
+    >
+      <div
+        className="fixed inset-0 animate-fade-in pointer-events-none"
+        style={{ background: 'rgba(20, 15, 12, 0.65)', backdropFilter: 'blur(6px)', zIndex: 200000 }}
+      />
+      <div className="flex min-h-full items-center justify-center p-4 relative" style={{ zIndex: 200001 }}>
         <div
           onClick={(e) => e.stopPropagation()}
           className="bg-surface-3 rounded-xl w-full max-w-lg relative shadow-2xl border border-line animate-scale-in overflow-hidden"
@@ -58,75 +66,78 @@ export default function ChangesSummaryModal({
             </button>
           </div>
 
-          {/* Changes List */}
+          {/* Diff list */}
           {changes.length > 0 && (
-            <div className="px-6 py-4 max-h-[340px] overflow-y-auto">
-              <p className="text-[11px] font-semibold text-muted uppercase tracking-widest mb-3">
-                {changes.length} field{changes.length !== 1 ? 's' : ''} changed
+            <div className="p-6 max-h-[60vh] overflow-y-auto space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-2">
+                Changes ({changes.length})
               </p>
-              <div className="flex flex-col gap-2">
-                {changes.map((change) => {
-                  const { key, label, from, to } = change;
+              <div className="divide-y divide-line rounded-lg border border-line overflow-hidden bg-surface-2/40">
+                {changes.map((c, i) => {
+                  if (c.type === 'image-diff') {
+                    return (
+                      <div key={i} className="p-3 text-xs">
+                        <span className="font-medium text-ink block mb-1.5">{c.label}</span>
+                        <div className="flex items-center gap-3">
+                          {c.removedImages?.length > 0 && (
+                            <div className="flex items-center gap-1.5 opacity-60">
+                              <span className="text-[10px] uppercase font-bold text-red-400 bg-red-400/10 px-1.5 py-0.5 rounded">Removed</span>
+                              <div className="flex gap-1">
+                                {c.removedImages.map((src, imgI) => (
+                                  <img key={imgI} src={src} alt="" className="w-8 h-8 rounded object-cover border border-line line-through" />
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          {c.removedImages?.length > 0 && c.addedImages?.length > 0 && (
+                            <ArrowRight size={14} className="text-muted shrink-0" />
+                          )}
+                          {c.addedImages?.length > 0 && (
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] uppercase font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded">Added</span>
+                              <div className="flex gap-1">
+                                {c.addedImages.map((src, imgI) => (
+                                  <img key={imgI} src={src} alt="" className="w-8 h-8 rounded object-cover border border-line shadow-sm" />
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  if (c.type === 'array-diff') {
+                    return (
+                      <div key={i} className="p-3 text-xs">
+                        <span className="font-medium text-ink block mb-1.5">{c.label}</span>
+                        <div className="flex flex-col gap-1">
+                          {c.removed?.length > 0 && (
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] uppercase font-bold text-red-400 bg-red-400/10 px-1.5 py-0.5 rounded">Removed</span>
+                              <span className="text-muted line-through">{c.removed.join(', ')}</span>
+                            </div>
+                          )}
+                          {c.added?.length > 0 && (
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] uppercase font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.5 rounded">Added</span>
+                              <span className="text-ink font-medium">{c.added.join(', ')}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
                   return (
-                  <div
-                    key={key}
-                    className="rounded-lg border border-line bg-surface-2 overflow-hidden"
-                  >
-                    <div className="px-3 py-1.5 bg-surface-3 border-b border-line">
-                      <span className="text-[11px] font-semibold text-muted uppercase tracking-wide">{label}</span>
+                    <div key={i} className="p-3 text-xs flex items-center justify-between gap-4">
+                      <span className="font-medium text-ink shrink-0">{c.label}</span>
+                      <div className="flex items-center gap-2 text-right">
+                        <span className="text-muted line-through truncate max-w-[140px]">{formatValue(c.from)}</span>
+                        <ArrowRight size={12} className="text-muted shrink-0" />
+                        <span className="text-ink font-semibold truncate max-w-[140px]">{formatValue(c.to)}</span>
+                      </div>
                     </div>
-                    {change.type === 'image-diff' ? (
-                      <div className="px-3 py-3 flex flex-col gap-3">
-                        {change.addedImages?.length > 0 && (
-                          <div>
-                            <div className="text-[10px] text-emerald-600 mb-2 uppercase tracking-widest font-bold flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-emerald-500 shadow-sm"></span>
-                              {change.addedImages.length} Image{change.addedImages.length > 1 ? 's' : ''} Added
-                            </div>
-                            <div className="flex gap-3 overflow-x-auto pb-2 px-0.5">
-                              {change.addedImages.map((src, i) => (
-                                <img key={i} src={src} alt="" className="h-20 w-auto min-w-[5rem] object-cover rounded-lg border-2 border-emerald-500 shadow-sm shrink-0" />
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                        {change.removedImages?.length > 0 && (
-                          <div className={change.addedImages?.length > 0 ? 'mt-1' : ''}>
-                            <div className="text-[10px] text-red-500 mb-2 uppercase tracking-widest font-bold flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-red-500 shadow-sm"></span>
-                              {change.removedImages.length} Image{change.removedImages.length > 1 ? 's' : ''} Removed
-                            </div>
-                            <div className="flex gap-3 overflow-x-auto pb-2 px-0.5">
-                              {change.removedImages.map((src, i) => (
-                                <div key={i} className="relative shrink-0 rounded-lg overflow-hidden border-2 border-red-500 shadow-sm">
-                                  <img src={src} alt="" className="h-20 w-auto min-w-[5rem] object-cover" />
-                                  <div className="absolute inset-0 flex items-center justify-center bg-red-500/20 pointer-events-none">
-                                    <X size={28} strokeWidth={3} className="text-red-500 drop-shadow-md" />
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="px-3 py-2.5 flex items-center gap-3 flex-wrap">
-                        <div className="flex-1 min-w-0">
-                          <div className="text-[10px] text-muted mb-0.5 uppercase tracking-wider">Before</div>
-                          <div className="text-sm truncate line-through text-muted/70">
-                            {formatValue(from)}
-                          </div>
-                        </div>
-                        <ArrowRight size={14} className="text-muted shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div className="text-[10px] text-emerald-500 mb-0.5 uppercase tracking-wider font-medium">After</div>
-                          <div className="text-sm truncate font-medium">
-                            {formatValue(to)}
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
                   );
                 })}
               </div>
@@ -145,6 +156,7 @@ export default function ChangesSummaryModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

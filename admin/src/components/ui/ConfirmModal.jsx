@@ -1,8 +1,21 @@
 import { X } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import Select from './Select';
 
-export default function ConfirmModal({ isOpen, title, message, onConfirm, onCancel, confirmText = 'Confirm', confirmStyle = 'btn-danger', isPrompt, promptPlaceholder, promptType = 'text', promptOptions = [] }) {
+export default function ConfirmModal({
+  isOpen,
+  title,
+  message,
+  onConfirm,
+  onCancel,
+  confirmText = 'Confirm',
+  confirmStyle = 'btn-danger',
+  isPrompt,
+  promptPlaceholder,
+  promptType = 'text',
+  promptOptions = []
+}) {
   const [inputValue, setInputValue] = useState('');
 
   useEffect(() => {
@@ -11,19 +24,42 @@ export default function ConfirmModal({ isOpen, title, message, onConfirm, onCanc
     }
   }, [isOpen, promptType, promptOptions]);
 
+  // Keyboard shortcut: Escape to cancel
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onCancel();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onCancel]);
+
   const handleConfirm = () => {
     onConfirm(isPrompt ? inputValue : true);
   };
 
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto" onClick={onCancel}>
-      <div className="fixed inset-0 bg-surface-2/80 backdrop-blur-sm animate-fade-in pointer-events-none" />
-      <div className="flex min-h-full items-center justify-center p-4">
-        <div onClick={(e) => e.stopPropagation()} className="bg-surface-3 rounded-md w-full max-w-sm relative p-6 shadow-xl border border-line animate-scale-in">
-          <button onClick={onCancel} className="absolute right-4 top-4 text-muted hover:text-ink">
-            <X size={20} />
+  return createPortal(
+    <div
+      className="fixed inset-0 overflow-y-auto"
+      onClick={onCancel}
+      style={{ zIndex: 200000 }}
+    >
+      <div
+        className="fixed inset-0 animate-fade-in pointer-events-none"
+        style={{ background: 'rgba(20, 15, 12, 0.65)', backdropFilter: 'blur(6px)', zIndex: 200000 }}
+      />
+      <div className="flex min-h-full items-center justify-center p-4 relative" style={{ zIndex: 200001 }}>
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="bg-surface-3 rounded-2xl w-full max-w-sm relative p-6 shadow-2xl border border-line animate-scale-in"
+        >
+          <button
+            onClick={onCancel}
+            className="absolute right-4 top-4 text-muted hover:text-ink w-7 h-7 rounded-lg grid place-items-center transition-colors hover:bg-surface-2"
+          >
+            <X size={18} />
           </button>
           <h3 className="text-lg font-bold text-ink mb-2">{title}</h3>
           <p className="text-sm text-muted mb-4">{message}</p>
@@ -56,6 +92,7 @@ export default function ConfirmModal({ isOpen, title, message, onConfirm, onCanc
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

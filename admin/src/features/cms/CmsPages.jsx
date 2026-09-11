@@ -3,8 +3,10 @@ import { createPortal } from 'react-dom';
 import { FileText, Plus, X, Edit2, Trash2, Globe, EyeOff, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import apiClient from '../../lib/apiClient';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export default function CmsPages() {
+  const confirm = useConfirm();
   const [pages, setPages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(null);
@@ -34,8 +36,17 @@ export default function CmsPages() {
     } catch (err) { toast.error(err.message || 'Failed to toggle'); }
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm('Delete this CMS page? This cannot be undone.')) return;
+  const handleDelete = async (id, title) => {
+    const pageTitle = title || pages.find(p => (p.id || p._id) === id)?.title;
+    const ok = await confirm({
+      title: 'Delete CMS Page',
+      message: pageTitle
+        ? `Are you sure you want to delete "${pageTitle}"? This cannot be undone.`
+        : 'Are you sure you want to delete this CMS page? This cannot be undone.',
+      confirmText: 'Delete Page',
+      confirmStyle: 'btn-danger',
+    });
+    if (!ok) return;
     try {
       await apiClient.delete(`/cms/${id}`);
       setPages(prev => prev.filter(p => (p.id || p._id) !== id));
@@ -148,7 +159,7 @@ export default function CmsPages() {
                 <button onClick={() => setModal({ mode: 'edit', data: page })} className="p-1.5 rounded-lg" style={{ background: 'var(--surface-2)', border: 'none', cursor: 'pointer', color: 'var(--ink-2)' }}>
                   <Edit2 size={14} />
                 </button>
-                <button onClick={() => handleDelete(page.id || page._id)} className="p-1.5 rounded-lg" style={{ background: 'var(--surface-2)', border: 'none', cursor: 'pointer', color: 'var(--muted)' }}>
+                <button onClick={() => handleDelete(page.id || page._id, page.title)} className="p-1.5 rounded-lg" style={{ background: 'var(--surface-2)', border: 'none', cursor: 'pointer', color: 'var(--muted)' }}>
                   <Trash2 size={14} />
                 </button>
               </div>

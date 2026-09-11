@@ -6,6 +6,7 @@ const authorizePermission = require('../../../common/middleware/authorizePermiss
 
 router.get('/product/:productId', c.getProductReviews);
 router.get('/admin/all', authenticate, authorizePermission('reviews', 'read'), c.getAllReviews);
+router.get('/admin/stats', authenticate, authorizePermission('reviews', 'read'), c.getReviewStats);
 router.post('/', authenticate, c.createReview);
 router.put('/:id', authenticate, c.updateReview);          // edit own review (service already enforces ownership)
 router.patch('/:id/status', authenticate, authorizePermission('reviews', 'update'), c.updateReviewStatus);

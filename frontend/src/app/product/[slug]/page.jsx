@@ -41,7 +41,8 @@ async function getProduct(slug) {
   try {
     const data = await apiClient.get(`/products/slug/${slug}`);
     return data.data;
-  } catch {
+  } catch (err) {
+    console.error('Error in getProduct:', err?.message || err, err?.status);
     return null;
   }
 }
@@ -50,7 +51,8 @@ async function getRelated(slug) {
   try {
     const data = await apiClient.get(`/products/slug/${slug}/related`);
     return data.data || [];
-  } catch {
+  } catch (err) {
+    console.error('Error in getRelated:', err?.message || err);
     return [];
   }
 }
@@ -59,7 +61,8 @@ async function getReviews(productId) {
   try {
     const data = await apiClient.get(`/reviews/product/${productId}`);
     return data;
-  } catch {
+  } catch (err) {
+    console.error('Error in getReviews:', err?.message || err);
     return { data: [], meta: {}, ratingBreakdown: [] };
   }
 }

@@ -1,10 +1,17 @@
 const getApiBaseUrl = () => {
   // Server-side (SSR) always needs the absolute backend URL
   if (typeof window === 'undefined') {
-    return 'http://localhost:5000/api/v1';
+    const raw = process.env.BACKEND_URL || 'http://127.0.0.1:5000';
+    return raw.endsWith('/api/v1') ? raw : `${raw}/api/v1`;
   }
-  // Client-side: use NEXT_PUBLIC_API_URL (relative in production, absolute in dev)
-  return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
+  // Client-side: if explicitly set in env, use that
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    return process.env.NEXT_PUBLIC_API_URL;
+  }
+  // If accessing from LAN IP (e.g. 192.168.1.11 on phone/tablet),
+  // target the same host's port 5000 so backend calls succeed from other devices.
+  const host = window.location.hostname || '127.0.0.1';
+  return `http://${host}:5000/api/v1`;
 };
 
 const API_BASE_URL = getApiBaseUrl();
@@ -33,12 +40,14 @@ class HttpClient {
 
   async request(endpoint, options = {}) {
     const url = `${this.baseURL}${endpoint}`;
+    const isServer = typeof window === 'undefined';
     const config = {
       headers: {
         'Content-Type': 'application/json',
         ...options.headers,
       },
       credentials: 'include',
+      ...(isServer ? { cache: options.cache || 'no-store' } : {}),
       ...options,
     };
 
@@ -62,7 +71,19 @@ class HttpClient {
         }
       }
 
-      const data = await response.json();
+      // Safely parse JSON — backend may return HTML on 502/503
+      let data;
+      try {
+        data = await response.json();
+      } catch {
+        const serverError = new Error(
+          response.status >= 500
+            ? 'Server is temporarily unavailable. Please try again shortly.'
+            : `Unexpected response (${response.status}). Please try again.`
+        );
+        serverError.status = response.status;
+        throw serverError;
+      }
 
       if (!response.ok) {
         const error = new Error(data.message || 'Something went wrong');
@@ -94,13 +115,13 @@ class HttpClient {
     }
   }
 
-  get(endpoint, params = {}) {
+  get(endpoint, params = {}, options = {}) {
     const filtered = Object.fromEntries(
       Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
     );
     const query = new URLSearchParams(filtered).toString();
     const url = query ? `${endpoint}?${query}` : endpoint;
-    return this.request(url, { method: 'GET' });
+    return this.request(url, { method: 'GET', ...options });
   }
 
   post(endpoint, body) {

@@ -278,6 +278,7 @@ class PromotionEngine {
     const inList = (list, id) => Array.isArray(list) && list.length && id && list.some(x => String(x) === String(id));
     
     if (inList(promo.applicableProducts, item.productId)) return true;
+    if (item.variantId && inList(promo.applicableProducts, item.variantId)) return true;
     if (inList(promo.applicableCategories, item.categoryId || item.product?.category_id || item.product?.categoryId)) return true;
     if (inList(promo.applicableBrands, item.brandId || item.product?.brand_id || item.product?.brandId)) return true;
 

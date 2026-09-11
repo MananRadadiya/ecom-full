@@ -6,6 +6,7 @@ import apiClient from '../../lib/apiClient';
 import toast from 'react-hot-toast';
 import StockLevelBar from '../../components/ui/StockLevelBar';
 import NoImage from '../../components/ui/NoImage';
+import FallbackImage from '../../components/ui/FallbackImage';
 import Select from '../../components/ui/Select';
 import ImportPreviewModal from './ImportPreviewModal';
 import Pagination from '../../components/ui/Pagination';
@@ -303,12 +304,12 @@ export default function Products() {
                       <td>
                         <div className="flex items-center gap-3">
                           <div className="w-11 h-11 rounded-lg bg-surface-2 overflow-hidden shrink-0 grid place-items-center border border-line relative">
-                            {p.thumbnail ? <img src={p.thumbnail} alt="" className="w-full h-full object-cover" /> : <NoImage icon={ShoppingBag} iconSize={16} label="" className="w-full h-full" />}
+                            <FallbackImage src={p.thumbnail} alt={p.name} className="w-full h-full object-cover" icon={ShoppingBag} iconSize={18} />
                           </div>
                           <div className="min-w-0">
                             <div className="font-medium truncate max-w-[200px]"><Highlight text={p.name} highlight={search} /></div>
                             <div className="flex items-center gap-2 mt-0.5">
-                              <span className="text-meta text-muted font-mono"><Highlight text={p.sku || '—'} highlight={search} /></span>
+                              <span className="text-meta text-muted font-mono"><Highlight text={p.sku || (p.variants?.length ? `${p.variants.length} variants` : '—')} highlight={search} /></span>
                               {p.barcode && <span className="text-[10px] text-muted/60">• {p.barcode}</span>}
                             </div>
                           </div>
@@ -332,8 +333,18 @@ export default function Products() {
                             <span className={`font-semibold tnum text-sm ${p.stock > (p.lowStockThreshold || 10) ? 'text-ok' : p.stock > 0 ? 'text-warn' : 'text-bad'}`}>
                               {p.stock}
                             </span>
+                            {(p.hasVariants || p.has_variants) && (
+                              <span className="text-[10px] text-muted font-medium bg-surface-2 px-1 rounded" title="Total stock across all variants">
+                                total
+                              </span>
+                            )}
                           </div>
                           <StockLevelBar current={p.stock} threshold={p.lowStockThreshold || 10} />
+                          {(p.hasVariants || p.has_variants) && p.variants?.length > 0 && (
+                            <span className="text-[10px] text-muted block mt-0.5 truncate cursor-help" title={p.variants.map(v => `${v.name}: ${v.stock}`).join(', ')}>
+                              {p.variants.length} variants
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="hidden lg:table-cell">

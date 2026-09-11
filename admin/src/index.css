@@ -242,19 +242,20 @@
 
   /* ── Slide Panel ── */
   .slide-panel-backdrop {
-    @apply fixed inset-0 z-50;
-    background: rgba(36, 27, 22, 0.45);
-    backdrop-filter: blur(4px);
+    @apply fixed inset-0 z-[100];
+    background: rgba(20, 14, 10, 0.65);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     animation: fadeIn 0.2s ease both;
   }
   .slide-panel {
-    @apply fixed right-0 top-0 h-full z-50 flex flex-col overflow-hidden;
+    @apply fixed right-0 top-0 h-full z-[101] flex flex-col overflow-hidden;
     width: 100%;
     max-width: 100%;
     background: var(--paper);
     border-left: 1px solid var(--line);
-    box-shadow: -8px 0 32px -8px rgba(36, 27, 22, 0.12);
-    animation: slideInRight 0.35s var(--ease-premium) both;
+    box-shadow: -12px 0 40px -4px rgba(20, 14, 10, 0.28);
+    animation: slideInRight 0.3s var(--ease-premium) both;
   }
   @media (min-width: 640px) {
     .slide-panel { max-width: 480px; }
@@ -262,7 +263,7 @@
   @media (min-width: 1024px) {
     .slide-panel { max-width: 560px; }
   }
-  .slide-panel.closing { animation: slideOutRight 0.25s var(--ease) both; }
+  .slide-panel.closing { animation: slideOutRight 0.22s var(--ease) both; }
   .slide-panel-header {
     @apply flex items-center justify-between shrink-0 px-6 h-16;
     border-bottom: 1px solid var(--line);
@@ -306,6 +307,37 @@
     transition: transform 0.25s var(--ease-premium);
   }
   .toggle-switch.active .toggle-switch-knob { transform: translateX(20px); }
+
+  /* ── Filter Chips & Popovers ── */
+  .btn-filter-chip {
+    @apply inline-flex items-center gap-1.5 h-9 px-3 rounded-lg text-xs font-medium transition-all duration-150 whitespace-nowrap select-none cursor-pointer;
+    background: var(--paper);
+    color: var(--ink-2);
+    border: 1px solid var(--line);
+    box-shadow: 0 1px 2px rgba(36, 27, 22, 0.04);
+  }
+  .btn-filter-chip:hover {
+    border-color: var(--ink);
+    color: var(--ink);
+    background: var(--surface-2);
+  }
+  .btn-filter-chip.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-wash);
+    font-weight: 600;
+  }
+  .filter-popover {
+    @apply absolute left-0 top-full mt-1.5 rounded-xl border border-line bg-paper shadow-elevated z-40 overflow-hidden;
+  }
+  .filter-popover-item {
+    @apply w-full flex items-center justify-between px-3 py-2 text-xs rounded-lg transition-colors text-ink-2 hover:bg-surface-2 hover:text-ink text-left cursor-pointer;
+  }
+  .filter-popover-item.selected {
+    font-weight: 600;
+    background: var(--accent-wash);
+    color: var(--ink);
+  }
 
   /* ── Status Timeline ── */
   .timeline { @apply flex flex-col gap-0; }
@@ -774,3 +806,19 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ─── Global Broken Image Styles ─── */
+img.img-fallback-applied {
+  object-fit: contain !important;
+  background-color: var(--surface-2, #F5EBDD) !important;
+  padding: 4px !important;
+  border-radius: inherit;
+}
+
+img:not([src]),
+img[src=""],
+img[src="null"],
+img[src="undefined"] {
+  visibility: hidden;
+}
+

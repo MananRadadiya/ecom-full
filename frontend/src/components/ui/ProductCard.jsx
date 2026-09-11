@@ -33,9 +33,6 @@ const reviewFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 1,
 });
 
-function passthroughImageLoader({ src }) {
-  return src;
-}
 
 function getBrandName(brand) {
   if (!brand) return '';
@@ -66,14 +63,8 @@ function getTagLabel(product) {
   return '';
 }
 
-export function ProductImageFallback() {
-  return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#E6E2DC] text-ink gap-1 border-b border-line/50">
-      <PackageOpen size={32} strokeWidth={1.5} className="text-muted" />
-      <span className="text-[10px] font-bold uppercase tracking-wider text-muted">No Image</span>
-    </div>
-  );
-}
+import ProductImageFallback from './ProductImageFallback';
+export { ProductImageFallback };
 
 function QuantityControl({ product, variant, quantity, onSetQty, updateItemByVariant }) {
   const canUpdate = typeof onSetQty === 'function' || typeof updateItemByVariant === 'function';
@@ -99,6 +90,7 @@ function QuantityControl({ product, variant, quantity, onSetQty, updateItemByVar
       style={{ borderColor: 'var(--ink)' }}
     >
       <button
+        suppressHydrationWarning
         type="button"
         onClick={(e) => {
           e.preventDefault();
@@ -117,6 +109,7 @@ function QuantityControl({ product, variant, quantity, onSetQty, updateItemByVar
       </div>
 
       <button
+        suppressHydrationWarning
         type="button"
         onClick={(e) => {
           e.preventDefault();
@@ -201,10 +194,12 @@ export default function ProductCard({
     : Number(variant?.mrp ?? product?.mrp ?? price);
   const discount = Math.max(0, Number(calcDiscountPercent(mrp, price)) || 0);
 
+  const productStock = Number(product?.stock ?? 0);
+  const variantStock = variant?.stock !== undefined && variant?.stock !== null ? Number(variant.stock) : productStock;
   const isExplicitlyOutOfStock = product?.stockStatus === 'out_of_stock';
   const isInStock = selectedSummary
-    ? selectedSummary.inStock
-    : !isExplicitlyOutOfStock && product?.stock !== 0 && variant?.stock !== 0;
+    ? Boolean(selectedSummary.inStock) && Number(selectedSummary.stock ?? 1) > 0
+    : !isExplicitlyOutOfStock && productStock > 0 && variantStock > 0;
 
   const brandName = getBrandName(product?.brand);
 
@@ -274,9 +269,9 @@ export default function ProductCard({
     setAdding(true);
     try {
       const result = typeof onAdd === 'function' ? await onAdd(product, addVariant) : true;
-      if (result !== false) showAddedState();
-    } catch (error) {
-      console.error('Failed to add product:', error);
+      if (result && result.success !== false) showAddedState();
+    } catch {
+      // Toast already shown by useCart
     } finally {
       setAdding(false);
     }
@@ -305,26 +300,26 @@ export default function ProductCard({
     <>
       <article
         aria-labelledby={titleId}
-        className="pcard-warm group relative flex h-full flex-col overflow-hidden"
+        className="group relative flex h-full flex-col overflow-hidden bg-[oklch(0.976_0.003_82)] border border-[var(--line)] rounded-[18px] transition-all duration-200 hover:-translate-y-1 hover:border-[var(--line-strong)] hover:shadow-[0_16px_40px_oklch(0.2_0.02_55/0.09)]"
       >
         {/* ── Media zone ── */}
         <a
           href={productHref}
           onClick={handleNav}
-          className="relative block aspect-[5/4] sm:aspect-[4/3] w-full shrink-0 overflow-hidden pcard-img-warm"
+          className="relative block aspect-[5/4] sm:aspect-[4/3] w-full shrink-0 overflow-hidden bg-[var(--bg-section-a)]"
           aria-label={`View ${product?.name || 'product'}`}
           tabIndex={-1}
         >
           {product?.thumbnail && !imageFailed ? (
             <Image
-              loader={passthroughImageLoader}
               src={product.thumbnail}
               alt={product?.name || 'Product'}
               fill
+              unoptimized
               priority={priority}
               loading={priority ? 'eager' : 'lazy'}
               sizes="(max-width: 480px) 50vw, (max-width: 768px) 33vw, 25vw"
-              className={`pcard-image object-cover ${!isInStock ? 'opacity-50 grayscale' : ''}`}
+              className={`object-cover transition-transform duration-300 group-hover:scale-[1.035] ${!isInStock ? 'opacity-50 grayscale' : ''}`}
               onError={() => setImageFailed(true)}
             />
           ) : (
@@ -355,6 +350,7 @@ export default function ProductCard({
 
         {/* Floating Wishlist Button — top right */}
         <button
+          suppressHydrationWarning
           type="button"
           onClick={handleWishlist}
           aria-label={saved ? `Remove ${product?.name} from wishlist` : `Save ${product?.name} to wishlist`}

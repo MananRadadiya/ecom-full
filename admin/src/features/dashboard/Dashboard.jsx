@@ -11,6 +11,7 @@ import toast from 'react-hot-toast';
 import { DatePicker } from '../../components/ui/date-picker';
 import { useNavigate } from 'react-router-dom';
 import { useAiAssistant } from '../../context/AiAssistantContext';
+import FallbackImage from '../../components/ui/FallbackImage';
 
 const inr = (n) => `\u20B9${Number(n ?? 0).toLocaleString('en-IN')}`;
 
@@ -751,11 +752,7 @@ export default function Dashboard() {
                       {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`}
                     </span>
                     <div className="w-10 h-10 rounded-xl bg-surface-2 border border-line overflow-hidden shrink-0">
-                      {(p.thumbnail || p.image) ? (
-                        <img src={p.thumbnail || p.image} alt="" className="w-full h-full object-cover" />
-                      ) : (
-                        <div className="w-full h-full grid place-items-center"><Package size={16} className="text-muted" /></div>
-                      )}
+                      <FallbackImage src={p.thumbnail || p.image} alt={p.name} className="w-full h-full object-cover" icon={Package} iconSize={16} />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2 mb-1.5">

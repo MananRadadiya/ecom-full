@@ -14,13 +14,32 @@ import {
  * @param {'free'|'1:1'|'16:5'|'16:9'|'4:3'} aspectRatio - locked crop ratio
  * @param {boolean} circular - locks to circular 1:1 crop (for logos)
  */
+
+export const BANNER_OPTION_ASPECTS = {
+  homepage: '16:9',
+  category: '16:7',
+  offer: '16:7',
+  popup: '16:9',
+};
+
+const ASPECT_PRESETS = [
+  { id: '16:9', label: '16:9', hint: 'Hero / Popup' },
+  { id: '16:7', label: '16:7', hint: 'Panoramic / Offer' },
+  { id: '16:10', label: '16:10', hint: 'Editorial' },
+  { id: '21:9', label: '21:9', hint: 'Ultrawide' },
+  { id: '4:3', label: '4:3', hint: 'Classic' },
+  { id: 'free', label: 'Free', hint: 'Custom' },
+];
+
 export default function ImageEditorModal({
   file,
   open,
   onClose,
   onConfirm,
   circular = false,
-  aspectRatio: defaultAspect = 'free',
+  aspectRatio: defaultAspect = '16:9',
+  previewType = 'banner',
+  previewContext = {},
 }) {
   const canvasRef    = useRef(null);
   const previewRef   = useRef(null);   // small preview canvas in sidebar
@@ -39,11 +58,54 @@ export default function ImageEditorModal({
   const [activeTab,  setActiveTab]  = useState('move');
   const [loaded,     setLoaded]     = useState(false);
 
+  // Tab for banner preview placement switcher (homepage, category, offer, popup)
+  const initialBannerTab = ['homepage', 'category', 'offer', 'popup'].includes(previewType)
+    ? previewType
+    : (previewContext?.type && ['homepage', 'category', 'offer', 'popup'].includes(previewContext.type)
+        ? previewContext.type
+        : 'homepage');
+  const [bannerTab, setBannerTab] = useState(initialBannerTab);
+
+  // Predefined Aspect Ratio state: defaults to option-specific perfect aspect ratio
+  const getInitialAspect = () => {
+    if (circular) return '1:1';
+    if (defaultAspect && defaultAspect !== 'free' && defaultAspect !== '16:5') return defaultAspect;
+    if (BANNER_OPTION_ASPECTS[initialBannerTab]) return BANNER_OPTION_ASPECTS[initialBannerTab];
+    return '16:9';
+  };
+  const [currentAspect, setCurrentAspect] = useState(getInitialAspect);
+
+  useEffect(() => {
+    if (['homepage', 'category', 'offer', 'popup'].includes(previewType)) {
+      setBannerTab(previewType);
+    } else if (previewContext?.type && ['homepage', 'category', 'offer', 'popup'].includes(previewContext.type)) {
+      setBannerTab(previewContext.type);
+    }
+  }, [previewType, previewContext?.type]);
+
+  useEffect(() => {
+    if (circular) {
+      setCurrentAspect('1:1');
+    } else if (defaultAspect && defaultAspect !== 'free' && defaultAspect !== '16:5') {
+      setCurrentAspect(defaultAspect);
+    } else if (BANNER_OPTION_ASPECTS[bannerTab]) {
+      setCurrentAspect(BANNER_OPTION_ASPECTS[bannerTab]);
+    }
+  }, [defaultAspect, circular, bannerTab, open]);
+
   const drag = useRef({ on: false, sx: 0, sy: 0, ox: 0, oy: 0 });
 
-  // Locked aspect ratio — not changeable by user
-  const lockedAspect = circular ? '1:1' : (defaultAspect || 'free');
-  const isBanner     = lockedAspect === '16:5';
+  const isBrand  = previewType === 'brand';
+  const isBanner = (['16:9', '16:7', '16:10', '21:9', '4:3', '16:5'].includes(currentAspect) || ['homepage', 'category', 'offer', 'popup', 'banner'].includes(previewType)) && !isBrand;
+
+  // Handle placement tab click: syncs mockup and auto-adapts aspect ratio
+  const handleBannerTabSelect = (tabId) => {
+    setBannerTab(tabId);
+    if (BANNER_OPTION_ASPECTS[tabId]) {
+      setCurrentAspect(BANNER_OPTION_ASPECTS[tabId]);
+      setOffset({ x: 0, y: 0 });
+    }
+  };
 
   // ── Load image ────────────────────────────────────────────────
   useEffect(() => {
@@ -71,14 +133,14 @@ export default function ImageEditorModal({
 
   // ── Crop box calc ─────────────────────────────────────────────
   const getCropBox = useCallback((cw, ch) => {
-    const maxW = cw * 0.8, maxH = ch * 0.8;
-    if (lockedAspect === 'free') return [maxW, maxH];
-    const [aw, ah] = lockedAspect.split(':').map(Number);
+    const maxW = cw * 0.82, maxH = ch * 0.82;
+    if (currentAspect === 'free') return [maxW, maxH];
+    const [aw, ah] = currentAspect.split(':').map(Number);
     const r = aw / ah;
     let w = maxW, h = w / r;
     if (h > maxH) { h = maxH; w = h * r; }
     return [w, h];
-  }, [lockedAspect]);
+  }, [currentAspect]);
 
   // ── Helper: draw image centered with current transforms ───────
   const drawImageTransformed = (ctx, img, cx, cy, scale, fitZoom, fitFlipH, fitFlipV, fitRot, fitOx, fitOy) => {
@@ -203,7 +265,7 @@ export default function ImageEditorModal({
 
     // Update sidebar preview canvas
     updatePreview(img, fitScale, cropW, cropH);
-  }, [zoom, rotation, brightness, contrast, saturation, flipH, flipV, offset, lockedAspect, circular, getCropBox]);
+  }, [zoom, rotation, brightness, contrast, saturation, flipH, flipV, offset, currentAspect, circular, getCropBox, bannerTab, isBanner]);
 
   // ── Sidebar preview canvas ────────────────────────────────────
   const updatePreview = (img, fitScale, cropW, cropH) => {
@@ -211,15 +273,14 @@ export default function ImageEditorModal({
     if (!pv || !img) return;
     const wrap = containerRef.current;
     if (!wrap) return;
-    const rect = wrap.getBoundingClientRect();
-    const cx = rect.width  / 2;
-    const cy = rect.height / 2;
 
     // Output size for preview canvas
     const outW = pv.clientWidth  || 200;
-    const outH = pv.clientHeight || (isBanner ? 62 : (circular ? 140 : 120));
-    pv.width  = outW * 2;
-    pv.height = outH * 2;
+    const [aw, ah] = currentAspect === 'free' ? [16, 9] : currentAspect.split(':').map(Number);
+    const aspectVal = (aw && ah) ? aw / ah : 16 / 9;
+    const outH = pv.clientHeight || Math.round(outW / aspectVal);
+    pv.width  = Math.round(outW * 2);
+    pv.height = Math.round(outH * 2);
     const ctx = pv.getContext('2d');
     ctx.scale(2, 2);
     ctx.clearRect(0, 0, outW, outH);
@@ -308,9 +369,9 @@ export default function ImageEditorModal({
 
     // Step 2 — extract the crop window and scale up to export resolution
     const EXPORT = 1400;
-    const [aw, ah] = lockedAspect === 'free'
+    const [aw, ah] = currentAspect === 'free'
       ? [Math.round(cropW), Math.round(cropH)]
-      : lockedAspect.split(':').map(Number);
+      : currentAspect.split(':').map(Number);
     const ratio = aw / ah;
     const outW  = ratio >= 1 ? EXPORT : Math.round(EXPORT * ratio);
     const outH  = ratio >= 1 ? Math.round(EXPORT / ratio) : EXPORT;
@@ -334,7 +395,7 @@ export default function ImageEditorModal({
         
         // Save the original file and exact settings so re-edits are lossless
         exportedFile.originalFile = file.originalFile || file;
-        exportedFile.editState = { zoom, rotation, brightness, contrast, saturation, flipH, flipV, offset };
+        exportedFile.editState = { zoom, rotation, brightness, contrast, saturation, flipH, flipV, offset, aspect: currentAspect };
         
         onConfirm(exportedFile);
       }
@@ -349,14 +410,18 @@ export default function ImageEditorModal({
 
   if (!open || !file) return null;
 
-  // Only 3 tabs — no crop tab since ratio is locked
+  // Tabs
   const TABS = [
     { id: 'move',   icon: Move,     label: 'Move'   },
     { id: 'rotate', icon: RotateCw, label: 'Rotate' },
     { id: 'adjust', icon: Sliders,  label: 'Adjust' },
   ];
 
-  const ratioLabel = circular ? 'Circle' : lockedAspect === 'free' ? 'Free' : lockedAspect.replace(':', '∶');
+  const ratioLabel = circular
+    ? 'Circle 1:1'
+    : currentAspect === 'free'
+      ? 'Free'
+      : `${currentAspect.replace(':', '∶')}${isBanner ? ` · ${bannerTab.toUpperCase()}` : ''}`;
 
   const modal = (
     <div
@@ -463,9 +528,42 @@ export default function ImageEditorModal({
             </div>
 
             {/* Panel */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 18, scrollbarWidth: 'none' }}>
+            <div style={{ flex: 1, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 16, scrollbarWidth: 'none' }}>
 
               {activeTab === 'move' && <>
+                {!circular && (
+                  <Field label={`Aspect Ratio · ${currentAspect === 'free' ? 'Free' : currentAspect}`}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 5 }}>
+                      {ASPECT_PRESETS.map((p) => {
+                        const isSelected = currentAspect === p.id;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              setCurrentAspect(p.id);
+                              setOffset({ x: 0, y: 0 });
+                            }}
+                            style={{
+                              padding: '5px 2px',
+                              borderRadius: 6,
+                              border: isSelected ? '1.5px solid var(--accent)' : '1px solid var(--line)',
+                              background: isSelected ? 'var(--accent-wash, rgba(196,107,44,0.12))' : 'var(--surface-3)',
+                              color: isSelected ? 'var(--accent)' : 'var(--ink)',
+                              cursor: 'pointer',
+                              textAlign: 'center',
+                              transition: 'all 0.15s ease',
+                            }}
+                          >
+                            <div style={{ fontSize: 10.5, fontWeight: 700 }}>{p.label}</div>
+                            <div style={{ fontSize: 7.5, color: isSelected ? 'var(--accent)' : 'var(--muted)', marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.hint}</div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </Field>
+                )}
+
                 <Field label={`Zoom — ${(zoom * 100).toFixed(0)}%`}>
                   <Slider min={0.1} max={5} step={0.01} value={zoom} onChange={setZoom} />
                   <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
@@ -512,13 +610,152 @@ export default function ImageEditorModal({
                   Preview on site
                 </p>
 
-                {/* Banner preview */}
+                {/* Banner preview with placement tabs */}
                 {isBanner && (
+                  <div>
+                    {/* Placement switcher tabs */}
+                    <div style={{ display: 'flex', gap: 3, marginBottom: 8, background: 'var(--surface-2)', padding: 2, borderRadius: 6, border: '1px solid var(--line)' }}>
+                      {[
+                        { id: 'homepage', label: 'Homepage', aspect: '16:9' },
+                        { id: 'category', label: 'Category', aspect: '16:7' },
+                        { id: 'offer', label: 'Offer', aspect: '16:7' },
+                        { id: 'popup', label: 'Popup', aspect: '16:9' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => handleBannerTabSelect(tab.id)}
+                          style={{
+                            flex: 1,
+                            fontSize: 8.5,
+                            fontWeight: 700,
+                            padding: '3.5px 0',
+                            borderRadius: 4,
+                            border: 'none',
+                            cursor: 'pointer',
+                            background: bannerTab === tab.id ? 'var(--ink)' : 'transparent',
+                            color: bannerTab === tab.id ? 'var(--paper)' : 'var(--muted)',
+                            transition: 'all 0.15s ease',
+                          }}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* 1. Homepage Hero Mockup */}
+                    {bannerTab === 'homepage' && (
+                      <div style={{ borderRadius: 8, overflow: 'hidden', border: '1px solid var(--line)', background: '#FAF7F2', padding: 8, boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                          <span style={{ fontSize: 7, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#8A5D3B', background: '#F3ECE2', padding: '1px 5px', borderRadius: 3 }}>
+                            Groceries, done properly
+                          </span>
+                          <span style={{ fontSize: 7, color: 'var(--muted)', fontWeight: 600 }}>Homepage Hero</span>
+                        </div>
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <p style={{ fontSize: 10, fontWeight: 800, color: '#241B16', lineHeight: 1.2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                              {previewContext?.title || 'Farm Fresh Produce Deals'}
+                            </p>
+                            <p style={{ fontSize: 7.5, color: '#736B63', marginTop: 2, display: '-webkit-box', WebkitLineClamp: 1, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                              {previewContext?.subtitle || 'Daily harvest delivered in 2 hours'}
+                            </p>
+                            <div style={{ marginTop: 5, display: 'inline-flex', alignItems: 'center', gap: 3, padding: '2.5px 6px', background: '#C46B2C', color: '#fff', borderRadius: 3, fontSize: 7, fontWeight: 700 }}>
+                              Start shopping →
+                            </div>
+                          </div>
+                          <div style={{ width: 88, height: 50, borderRadius: 4, overflow: 'hidden', border: '1px solid rgba(0,0,0,0.08)', flexShrink: 0, background: 'var(--surface-3)', aspectRatio: '16/9' }}>
+                            <canvas ref={previewRef} style={{ width: '100%', height: '100%', display: 'block' }} />
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 6, paddingTop: 4, borderTop: '1px solid rgba(0,0,0,0.06)' }}>
+                          <span style={{ fontSize: 7, fontWeight: 800, color: '#C46B2C' }}>01</span>
+                          <div style={{ width: 14, height: 2, borderRadius: 1, background: '#C46B2C' }} />
+                          <span style={{ fontSize: 7, color: 'var(--muted)' }}>02</span>
+                          <span style={{ fontSize: 7, color: 'var(--muted)' }}>03</span>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 2. Category Header Mockup */}
+                    {bannerTab === 'category' && (
+                      <div style={{ borderRadius: 8, overflow: 'hidden', border: '1px solid var(--line)', background: '#181818', position: 'relative', width: '100%', aspectRatio: '16/7', minHeight: 78, boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}>
+                        <canvas ref={previewRef} style={{ width: '100%', height: '100%', display: 'block', opacity: 0.85 }} />
+                        <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.2) 60%, rgba(0,0,0,0.5) 100%)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '6px 8px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                            <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.7)', fontWeight: 500 }}>Home › Categories › Fresh</span>
+                            <span style={{ fontSize: 6.5, background: 'rgba(255,255,255,0.25)', color: '#fff', padding: '1px 4px', borderRadius: 2, fontWeight: 600 }}>Category Header</span>
+                          </div>
+                          <div>
+                            <p style={{ fontSize: 10.5, fontWeight: 800, color: '#fff', lineHeight: 1.1, textShadow: '0 1px 2px rgba(0,0,0,0.6)' }}>
+                              {previewContext?.title || 'Fresh Fruits & Vegetables'}
+                            </p>
+                            <p style={{ fontSize: 7.5, color: 'rgba(255,255,255,0.8)', marginTop: 1 }}>
+                              {previewContext?.subtitle || 'Handpicked daily · 48 items'}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 3. Offer Card Mockup */}
+                    {bannerTab === 'offer' && (
+                      <div style={{ borderRadius: 8, overflow: 'hidden', border: '1px solid var(--line)', background: 'var(--paper)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)' }}>
+                        <div style={{ position: 'relative', width: '100%', aspectRatio: '16/7', background: 'var(--surface-3)' }}>
+                          <canvas ref={previewRef} style={{ width: '100%', height: '100%', display: 'block' }} />
+                          <span style={{ position: 'absolute', top: 4, left: 4, background: '#E79A2B', color: '#fff', fontSize: 6.5, fontWeight: 800, padding: '1px 5px', borderRadius: 2, letterSpacing: '0.04em' }}>
+                            ⚡ SPECIAL OFFER
+                          </span>
+                        </div>
+                        <div style={{ padding: '6px 8px' }}>
+                          <p style={{ fontSize: 9.5, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.2 }}>
+                            {previewContext?.title || 'Seasonal Flash Deals'}
+                          </p>
+                          <p style={{ fontSize: 7.5, color: 'var(--muted)', marginTop: 1 }}>
+                            {previewContext?.subtitle || 'Flat 30% OFF on pantry favorites'}
+                          </p>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, paddingTop: 4, borderTop: '1px dashed var(--line)' }}>
+                            <span style={{ fontSize: 7, fontFamily: 'monospace', fontWeight: 700, color: '#E79A2B', background: '#FFF8EB', padding: '1px 4px', borderRadius: 2, border: '1px solid #FFE3B3' }}>
+                              SAVE30
+                            </span>
+                            <span style={{ fontSize: 7, fontWeight: 700, color: 'var(--accent)' }}>Explore Offers →</span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 4. Storefront Popup Mockup */}
+                    {bannerTab === 'popup' && (
+                      <div style={{ borderRadius: 8, overflow: 'hidden', border: '1px solid var(--line)', background: 'rgba(0,0,0,0.45)', padding: 6, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <div style={{ background: '#fff', borderRadius: 6, overflow: 'hidden', width: '100%', boxShadow: '0 4px 12px rgba(0,0,0,0.25)' }}>
+                          <div style={{ position: 'relative', width: '100%', aspectRatio: '16/9', background: 'var(--surface-3)' }}>
+                            <canvas ref={previewRef} style={{ width: '100%', height: '100%', display: 'block' }} />
+                            <span style={{ position: 'absolute', top: 3, right: 4, width: 12, height: 12, borderRadius: '50%', background: 'rgba(0,0,0,0.5)', color: '#fff', fontSize: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }}>
+                              ×
+                            </span>
+                          </div>
+                          <div style={{ padding: '6px 8px', textAlign: 'center' }}>
+                            <p style={{ fontSize: 9.5, fontWeight: 800, color: '#1a1a1a', lineHeight: 1.1 }}>
+                              {previewContext?.title || 'Special Welcome Gift!'}
+                            </p>
+                            <p style={{ fontSize: 7.5, color: '#666', marginTop: 1 }}>
+                              {previewContext?.subtitle || 'Get ₹150 off your first 3 orders'}
+                            </p>
+                            <div style={{ marginTop: 5, padding: '2.5px 0', background: '#D94C3D', color: '#fff', borderRadius: 3, fontSize: 7.5, fontWeight: 700 }}>
+                              Claim Offer Now
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Brand Banner preview (when explicitly brand) */}
+                {isBrand && (
                   <div style={{ borderRadius: 8, overflow: 'hidden', border: '1px solid var(--line)', background: 'var(--paper)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)' }}>
-                    {/* Banner canvas */}
                     <div style={{ position: 'relative', height: 60 }}>
                       <canvas ref={previewRef} style={{ width: '100%', height: 60, display: 'block' }} />
-                      {/* Logo badge */}
                       <div style={{
                         position: 'absolute', bottom: -14, left: 12,
                         width: 28, height: 28, borderRadius: '50%',
@@ -528,10 +765,9 @@ export default function ImageEditorModal({
                         fontSize: 7, fontWeight: 700, color: 'var(--muted)',
                       }}>LOGO</div>
                     </div>
-                    {/* Text info row */}
                     <div style={{ padding: '18px 12px 10px' }}>
-                      <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink)' }}>Brand Name</p>
-                      <p style={{ fontSize: 9, color: 'var(--muted)', marginTop: 1 }}>/slug · 44 products</p>
+                      <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--ink)' }}>{previewContext?.title || 'Brand Name'}</p>
+                      <p style={{ fontSize: 9, color: 'var(--muted)', marginTop: 1 }}>{previewContext?.subtitle || '/slug · 44 products'}</p>
                     </div>
                   </div>
                 )}
@@ -548,7 +784,7 @@ export default function ImageEditorModal({
                 )}
 
                 {/* Generic (product images) */}
-                {!isBanner && !circular && (
+                {!isBanner && !isBrand && !circular && (
                   <div style={{ borderRadius: 8, overflow: 'hidden', border: '1px solid var(--line)' }}>
                     <canvas ref={previewRef} style={{ width: '100%', height: 120, display: 'block' }} />
                   </div>

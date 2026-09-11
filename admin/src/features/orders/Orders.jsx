@@ -1,12 +1,13 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
-import { RotateCcw, ArrowRight, X, Truck, FileText, Eye, Package, Clock, CheckCircle, XCircle, ShoppingBag, MoreVertical, Search } from 'lucide-react';
+import { RotateCcw, ArrowRight, X, Truck, FileText, Eye, Package, Clock, CheckCircle, XCircle, ShoppingBag, MoreVertical, Search, FilterX, SlidersHorizontal, ChevronDown } from 'lucide-react';
 import apiClient from '../../lib/apiClient';
 import toast from 'react-hot-toast';
 import Pagination from '../../components/ui/Pagination';
 import Highlight from '../../components/ui/Highlight';
 import { useConfirm } from '../../context/ConfirmContext';
 import { usePermissions } from '../../hooks/usePermissions';
+import OrderFilters from './OrderFilters';
 const STATUS_OPTS = [
   { value: '', label: 'All', icon: null },
   { value: 'pending', label: 'Pending', color: 'text-warn' },
@@ -53,22 +54,153 @@ export default function Orders() {
   const [orders, setOrders] = useState([]);
   const [meta, setMeta] = useState({});
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(15);
-  const [statusFilter, setStatusFilter] = useState('');
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [search, setSearch] = useState(searchParams.get('search') || '');
   const [deliveryPartners, setDeliveryPartners] = useState([]);
   const [pipeline, setPipeline] = useState({});
+
+  const [searchParams, setSearchParams] = useSearchParams();
   const userId = searchParams.get('userId');
 
+  // URL-driven page and status
+  const page = parseInt(searchParams.get('page') || '1', 10);
+  const statusFilter = searchParams.get('status') || '';
+  const search = searchParams.get('search') || '';
+  const [searchInput, setSearchInput] = useState(search);
+
+  // Sync search input when URL changes externally
   useEffect(() => {
-    const s = searchParams.get('search');
-    if (s !== null && s !== search) {
-      setSearch(s);
-      setPage(1);
-    }
+    setSearchInput(searchParams.get('search') || '');
   }, [searchParams]);
+
+  // Filters state from URL searchParams
+  const filters = {
+    datePreset: searchParams.get('datePreset') || '',
+    dateFrom: searchParams.get('dateFrom') || '',
+    dateTo: searchParams.get('dateTo') || '',
+    customFrom: searchParams.get('customFrom') || '',
+    customTo: searchParams.get('customTo') || '',
+    payment: searchParams.get('payment') || '',
+    deliveryPartner: searchParams.get('partner') || '',
+    valuePreset: searchParams.get('valuePreset') || '',
+    minTotal: searchParams.get('minTotal') || '',
+    maxTotal: searchParams.get('maxTotal') || '',
+    customer: searchParams.get('customer') || '',
+    itemCount: searchParams.get('itemCount') || '',
+    coupon: searchParams.get('coupon') || '',
+    deliverySlot: searchParams.get('slot') || '',
+  };
+
+  // Calculate active filters count
+  const activeFiltersCount = useMemo(() => {
+    let count = 0;
+    if (filters.datePreset || filters.customFrom || filters.customTo) count++;
+    if (filters.payment) {
+      count += filters.payment.split(',').map(s => s.trim()).filter(Boolean).length;
+    }
+    if (filters.deliveryPartner) count++;
+    if (filters.valuePreset || filters.minTotal || filters.maxTotal) count++;
+    if (filters.customer) count++;
+    if (filters.itemCount) count++;
+    if (filters.coupon) count++;
+    if (filters.deliverySlot) count++;
+    return count;
+  }, [
+    filters.datePreset, filters.customFrom, filters.customTo,
+    filters.payment, filters.deliveryPartner,
+    filters.valuePreset, filters.minTotal, filters.maxTotal,
+    filters.customer, filters.itemCount, filters.coupon, filters.deliverySlot
+  ]);
+
+  // Collapsible filter bar state (defaults to true if active filters present, otherwise toggled by user)
+  const [isFilterBarOpen, setIsFilterBarOpen] = useState(() => activeFiltersCount > 0);
+
+  // Auto-open if active filters count becomes > 0
+  useEffect(() => {
+    if (activeFiltersCount > 0) {
+      setIsFilterBarOpen(true);
+    }
+  }, [activeFiltersCount]);
+
+  // Helper to sync all filter criteria into URL query params
+  const updateUrlParams = useCallback((newStatus, newSearch, newFilters, newPage = 1) => {
+    setSearchParams(() => {
+      const p = new URLSearchParams();
+      if (newStatus) p.set('status', newStatus);
+      if (newSearch) p.set('search', newSearch);
+      if (userId) p.set('userId', userId);
+      if (newPage > 1) p.set('page', String(newPage));
+
+      if (newFilters.datePreset) p.set('datePreset', newFilters.datePreset);
+      if (newFilters.dateFrom) p.set('dateFrom', newFilters.dateFrom);
+      if (newFilters.dateTo) p.set('dateTo', newFilters.dateTo);
+      if (newFilters.customFrom) p.set('customFrom', newFilters.customFrom);
+      if (newFilters.customTo) p.set('customTo', newFilters.customTo);
+      if (newFilters.payment) p.set('payment', newFilters.payment);
+      if (newFilters.deliveryPartner) p.set('partner', newFilters.deliveryPartner);
+      if (newFilters.valuePreset) p.set('valuePreset', newFilters.valuePreset);
+      if (newFilters.minTotal) p.set('minTotal', newFilters.minTotal);
+      if (newFilters.maxTotal) p.set('maxTotal', newFilters.maxTotal);
+      if (newFilters.customer) p.set('customer', newFilters.customer);
+      if (newFilters.itemCount) p.set('itemCount', newFilters.itemCount);
+      if (newFilters.coupon) p.set('coupon', newFilters.coupon);
+      if (newFilters.deliverySlot) p.set('slot', newFilters.deliverySlot);
+
+      return p;
+    }, { replace: true });
+  }, [setSearchParams, userId]);
+
+  const setPage = (newPage) => {
+    const p = typeof newPage === 'function' ? newPage(page) : newPage;
+    updateUrlParams(statusFilter, search, filters, p);
+  };
+
+  const handleStatusChange = (newStatus) => {
+    updateUrlParams(newStatus, search, filters, 1);
+  };
+
+  const handleFilterChange = (partial) => {
+    const nextFilters = { ...filters, ...partial };
+    updateUrlParams(statusFilter, search, nextFilters, 1);
+  };
+
+  const handleResetFilters = () => {
+    const cleared = {
+      datePreset: '', dateFrom: '', dateTo: '', customFrom: '', customTo: '',
+      payment: '', deliveryPartner: '', valuePreset: '', minTotal: '', maxTotal: '',
+      customer: '', itemCount: '', coupon: '', deliverySlot: '',
+    };
+    updateUrlParams(statusFilter, search, cleared, 1);
+  };
+
+  const handleClearAll = () => {
+    setSearchInput('');
+    const cleared = {
+      datePreset: '', dateFrom: '', dateTo: '', customFrom: '', customTo: '',
+      payment: '', deliveryPartner: '', valuePreset: '', minTotal: '', maxTotal: '',
+      customer: '', itemCount: '', coupon: '', deliverySlot: '',
+    };
+    updateUrlParams('', '', cleared, 1);
+  };
+
+  // Debounced search typing
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (searchInput !== search) {
+        updateUrlParams(statusFilter, searchInput, filters, 1);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, search, statusFilter, filters, updateUrlParams]);
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    updateUrlParams(statusFilter, searchInput, filters, 1);
+  };
+
+  const handleClearSearch = () => {
+    setSearchInput('');
+    updateUrlParams(statusFilter, '', filters, 1);
+  };
 
   const fetchOrders = async () => {
     setLoading(true);
@@ -77,6 +209,18 @@ export default function Orders() {
       if (statusFilter) params.status = statusFilter;
       if (search) params.search = search;
       if (userId) params.userId = userId;
+
+      if (filters.dateFrom) params.dateFrom = filters.dateFrom;
+      if (filters.dateTo) params.dateTo = filters.dateTo;
+      if (filters.payment) params.paymentStatus = filters.payment;
+      if (filters.deliveryPartner) params.deliveryAgent = filters.deliveryPartner;
+      if (filters.minTotal) params.minTotal = filters.minTotal;
+      if (filters.maxTotal) params.maxTotal = filters.maxTotal;
+      if (filters.customer) params.customer = filters.customer;
+      if (filters.itemCount) params.itemCount = filters.itemCount;
+      if (filters.coupon) params.couponCode = filters.coupon;
+      if (filters.deliverySlot) params.slotLabel = filters.deliverySlot;
+
       const res = await apiClient.get('/orders', params);
       setOrders(res.data || []);
       setMeta(res.meta || {});
@@ -103,7 +247,12 @@ export default function Orders() {
     fetchOrders();
     fetchPipeline();
     fetchDeliveryPartners();
-  }, [page, limit, statusFilter, search, userId, canUpdateOrders]);
+  }, [
+    page, limit, statusFilter, search, userId, canUpdateOrders,
+    filters.dateFrom, filters.dateTo, filters.payment, filters.deliveryPartner,
+    filters.minTotal, filters.maxTotal, filters.customer, filters.itemCount,
+    filters.coupon, filters.deliverySlot
+  ]);
 
   const updateStatus = async (orderId, status) => {
     const order = orders.find(o => (o.id || o._id) === orderId);
@@ -210,7 +359,7 @@ export default function Orders() {
           return (
             <button
               key={step.key}
-              onClick={() => { setStatusFilter(isActive ? '' : step.key); setPage(1); }}
+              onClick={() => handleStatusChange(isActive ? '' : step.key)}
               className={`card py-3 px-3 text-center transition-all hover:shadow-subtle cursor-pointer ${isActive ? 'ring-2 ring-accent/30 border-accent/40' : ''}`}
             >
               <div className={`w-8 h-8 rounded-lg ${step.bg} ${step.color} grid place-items-center mx-auto mb-1.5`}>
@@ -223,16 +372,16 @@ export default function Orders() {
         })}
       </div>
 
-      {/* Search & Filters */}
-      <div className="flex flex-col md:flex-row items-center gap-4 mb-6">
+      {/* Status Tabs, Filter Toggle Button & Search Bar Row */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
         {/* Modern Segmented Status Tabs */}
-        <div className="flex bg-paper p-1 rounded-xl shadow-sm border border-line overflow-x-auto max-w-full hide-scrollbar">
+        <div className="flex bg-paper p-1 rounded-xl shadow-2xs border border-line overflow-x-auto max-w-full hide-scrollbar shrink-0">
           {STATUS_OPTS.map(o => {
             const isActive = statusFilter === o.value;
             return (
               <button
                 key={o.value}
-                onClick={() => { setStatusFilter(o.value); setPage(1); }}
+                onClick={() => handleStatusChange(o.value)}
                 className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 whitespace-nowrap border ${isActive ? 'bg-ink text-paper border-ink shadow-md' : 'border-transparent text-muted hover:text-ink hover:bg-surface-2/50'}`}
               >
                 {o.label}
@@ -240,22 +389,75 @@ export default function Orders() {
             );
           })}
         </div>
-        
-        {/* Search Bar */}
-          <form onSubmit={e => { e.preventDefault(); setPage(1); setSearchParams(prev => { if (search) prev.set('search', search); else prev.delete('search'); return prev; }); fetchOrders(); }} className="md:ml-auto w-full md:w-auto relative group">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted group-focus-within:text-accent transition-colors" />
-          <input 
-            type="search" 
-            value={search} 
-            onChange={e => setSearch(e.target.value)} 
-            placeholder="Search Order ID..." 
-            className="form-input w-full md:w-64 pl-10 pr-4 py-2 bg-paper border border-line shadow-sm rounded-xl text-sm transition-all focus:border-accent" 
-          />
-        </form>
+
+        {/* Unified Search & Filters Toolbar (tight gap, clean modern dashboard layout) */}
+        <div className="flex items-center gap-2.5 w-full lg:w-auto shrink-0">
+          {/* 🎛️ Filter Toggle Button */}
+          <button
+            type="button"
+            onClick={() => setIsFilterBarOpen(prev => !prev)}
+            className={`inline-flex items-center gap-2 h-10 px-3.5 rounded-xl border text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer shadow-2xs shrink-0 select-none ${
+              isFilterBarOpen || activeFiltersCount > 0
+                ? 'bg-accent-wash border-accent text-accent shadow-subtle'
+                : 'bg-paper border-line text-ink-2 hover:border-ink hover:text-ink hover:bg-surface-2'
+            }`}
+            title={isFilterBarOpen ? 'Hide filter options' : 'Show filter options'}
+          >
+            <SlidersHorizontal size={15} className={isFilterBarOpen || activeFiltersCount > 0 ? 'text-accent' : 'text-muted'} />
+            <span>Filters</span>
+            {activeFiltersCount > 0 && (
+              <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-accent text-paper text-[11px] font-bold">
+                {activeFiltersCount}
+              </span>
+            )}
+            <ChevronDown
+              size={14}
+              className={`transition-transform duration-300 ${isFilterBarOpen ? 'rotate-180 text-accent' : 'text-muted'}`}
+            />
+          </button>
+          
+          {/* Search Bar */}
+          <form onSubmit={handleSearchSubmit} className="relative flex-1 sm:w-72 lg:w-80 group shrink-0">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted group-focus-within:text-accent transition-colors" />
+            <input 
+              type="search" 
+              value={searchInput} 
+              onChange={e => setSearchInput(e.target.value)} 
+              placeholder="Search orders, customers..." 
+              className="form-input w-full pl-9 pr-8 py-2 h-10 bg-paper border border-line shadow-2xs rounded-xl text-sm transition-all focus:border-accent" 
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink p-1 rounded-md transition-colors"
+                title="Clear search"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </form>
+        </div>
+      </div>
+
+      {/* Pop-down Secondary Quick Filter Bar */}
+      <div
+        className={`transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          isFilterBarOpen
+            ? 'opacity-100 max-h-[500px] translate-y-0 mb-4 overflow-visible'
+            : 'opacity-0 max-h-0 -translate-y-3 pointer-events-none overflow-hidden mb-0'
+        }`}
+      >
+        <OrderFilters
+          filters={filters}
+          onFilterChange={handleFilterChange}
+          onResetFilters={handleResetFilters}
+          deliveryPartners={deliveryPartners}
+        />
       </div>
 
       {/* Table */}
-      <div className="card !p-0 overflow-hidden">
+      <div className="card !p-0 overflow-hidden relative z-10">
        <div className="overflow-auto max-h-[calc(100vh-240px)] custom-scrollbar">
         {loading ? (
           <table className="data-table">
@@ -265,12 +467,27 @@ export default function Orders() {
         ) : orders.length === 0 ? (
           <div className="empty-state py-16">
             <div className="w-16 h-16 rounded-2xl bg-surface-3 grid place-items-center text-line-strong mb-4">
-              <ShoppingBag size={28} />
+              {statusFilter || search || filters.datePreset || filters.payment || filters.deliveryPartner || filters.valuePreset || filters.customer || filters.itemCount || filters.coupon || filters.deliverySlot ? (
+                <FilterX size={28} />
+              ) : (
+                <ShoppingBag size={28} />
+              )}
             </div>
             <div className="empty-state-title">No orders found</div>
             <p className="empty-state-description">
-              {statusFilter ? `No ${statusFilter} orders. Try clearing the filter.` : 'Orders will appear here once customers start placing them.'}
+              {statusFilter || search || filters.datePreset || filters.payment || filters.deliveryPartner || filters.valuePreset || filters.customer || filters.itemCount || filters.coupon || filters.deliverySlot
+                ? 'Try adjusting or clearing your filters to see more results.'
+                : 'Orders will appear here once customers start placing them.'}
             </p>
+            {(statusFilter || search || filters.datePreset || filters.payment || filters.deliveryPartner || filters.valuePreset || filters.customer || filters.itemCount || filters.coupon || filters.deliverySlot) && (
+              <button
+                type="button"
+                onClick={handleClearAll}
+                className="btn btn-primary btn-sm mt-3"
+              >
+                Clear Filters
+              </button>
+            )}
           </div>
         ) : (
           <table className="data-table">

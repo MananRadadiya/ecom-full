@@ -103,13 +103,14 @@ export default function CheckoutPage() {
       // 2. COD — done immediately
       if (!isOnlinePayment) {
         toast.success('Order placed successfully!', { id: loadId });
-        clearCart();
+        clearCart(); // Sync frontend cart state
         router.push('/orders');
         return;
       }
 
       // 3. Online payment — create Razorpay order
       const internalOrderId = newOrder?.id || newOrder?._id;
+      const newOrderId = newOrder?.orderId; // human-readable order ID for redirect
       const payRes = await orderService.createPaymentOrder(internalOrderId);
       const payData = payRes.data;
 
@@ -118,10 +119,13 @@ export default function CheckoutPage() {
       if (!scriptLoaded) {
         toast.error('Failed to load payment gateway. Please try again.', { id: loadId });
         setProcessing(false);
+        // Don't clear cart here — let user retry from order page
+        router.push(`/orders/${newOrderId}`);
         return;
       }
 
       toast.dismiss(loadId);
+      clearCart(); // Sync frontend — backend already cleared cart during order creation
 
       // 5. Open Razorpay Checkout
       const options = {
@@ -129,7 +133,7 @@ export default function CheckoutPage() {
         amount: payData.amount,
         currency: payData.currency,
         name: 'Grocery Store',
-        description: `Order #${newOrder.orderId || ''}`,
+        description: `Order #${newOrderId || ''}`,
         order_id: payData.razorpayOrderId,
         prefill: {
           name: user?.name || '',
@@ -137,6 +141,7 @@ export default function CheckoutPage() {
           contact: user?.mobile || '',
         },
         theme: { color: '#18181b' },
+        retry: { enabled: false },
         handler: async (response) => {
           // 6. Payment succeeded in Razorpay — verify on backend
           const verifyId = toast.loading('Verifying payment...');
@@ -148,28 +153,29 @@ export default function CheckoutPage() {
               razorpaySignature: response.razorpay_signature,
             });
             toast.success('Payment successful! Order confirmed.', { id: verifyId });
-            clearCart();
             router.push('/orders');
           } catch (verifyErr) {
             toast.error(verifyErr.message || 'Payment verification failed. Please contact support.', { id: verifyId });
+            router.push(`/orders/${newOrderId}`);
           } finally {
             setProcessing(false);
           }
         },
         modal: {
           ondismiss: () => {
-            toast('Payment cancelled. You can retry from your orders page.', { icon: 'ℹ️' });
+            // User closed the Razorpay modal — redirect to order page to retry or switch to COD
+            toast('Payment not completed. You can retry or switch to Cash on Delivery.', { icon: 'ℹ️' });
             setProcessing(false);
-            // Order was created; redirect to orders so user can retry
-            router.push('/orders');
+            router.push(`/orders/${newOrderId}`);
           },
         },
       };
 
       const razorpay = new window.Razorpay(options);
       razorpay.on('payment.failed', (resp) => {
-        toast.error(resp.error?.description || 'Payment failed. Please try again.');
-        setProcessing(false);
+        toast.error(resp.error?.description || 'Payment failed. You can retry or switch to Cash on Delivery.');
+        // Force-close the Razorpay modal — this triggers ondismiss which handles the redirect
+        razorpay.close();
       });
       razorpay.open();
     } catch (err) {

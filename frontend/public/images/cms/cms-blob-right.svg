@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 380" fill="none">
+  <defs>
+    <linearGradient id="cms_blob_right_grad" x1="50" y1="30" x2="420" y2="350" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDF3E9" />
+      <stop offset="45%" stop-color="#FCE9D8" />
+      <stop offset="100%" stop-color="#F8DFC9" />
+    </linearGradient>
+  </defs>
+  <!-- Multi-lobed organic fluid peach backdrop blob for support boy -->
+  <path
+    d="M 60 170 C 45 90, 130 18, 235 15 C 330 12, 430 75, 442 165 C 454 250, 410 330, 320 355 C 235 378, 140 365, 75 305 C 35 268, 70 215, 60 170 Z"
+    fill="url(#cms_blob_right_grad)"
+  />
+</svg>

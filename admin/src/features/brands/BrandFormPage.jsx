@@ -185,8 +185,10 @@ export default function BrandFormPage() {
               onFilesChange={(files) => { setBannerFiles(files); setIsDirty(true); }} 
               multiple={false}
               label="Drop banner image here"
-              hint="Wide banner — 1200×400px recommended"
-              aspectRatio="16:5"
+              hint="Brand cover banner — 1600×700px (16:7 ratio) recommended"
+              aspectRatio="16:7"
+              previewType="brand"
+              previewContext={{ title: form.name || 'Brand Name', subtitle: form.slug ? `/${form.slug} · Brand Storefront` : '/slug · Brand Storefront' }}
             />
           </div>
 

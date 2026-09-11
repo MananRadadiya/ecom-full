@@ -5,6 +5,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, Gift, PackageCheck, BadgeCheck } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { useAuth } from '@/context/AuthContext';
 import OtpTimer from '@/components/ui/OtpTimer';
 
@@ -89,7 +90,7 @@ export default function RegisterPage() {
               { icon: BadgeCheck, t: 'Save your favourites for next time' },
             ].map(({ icon: Icon, t }) => (
               <div key={t} className="flex items-center gap-3 text-sm text-paper/85">
-                <Icon size={18} className="flash-sale-label" /> {t}
+                <Icon size={18} className="text-[oklch(0.75_0.08_45)]" /> {t}
               </div>
             ))}
           </div>

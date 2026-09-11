@@ -8,15 +8,33 @@ import { useProduct } from '@/hooks/useProduct';
 import { useCart } from '@/hooks/useCart';
 import { formatPrice } from '@/lib/formatters';
 
+import ProductImageFallback from './ProductImageFallback';
+
+
 export default function VariantSelectModal({ productSlug, isOpen, onClose }) {
   const { product, loading } = useProduct(productSlug);
   const { cart, addItem, updateItemByVariant } = useCart();
   const [selectedVariant, setSelectedVariant] = useState(null);
   const [mounted, setMounted] = useState(false);
+  const [imageError, setImageError] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  const imageUrl =
+    (typeof selectedVariant?.images?.[0] === 'string'
+      ? selectedVariant.images[0]
+      : selectedVariant?.images?.[0]?.url || selectedVariant?.images?.[0]?.src) ||
+    product?.thumbnail ||
+    (typeof product?.images?.[0] === 'string'
+      ? product.images[0]
+      : product?.images?.[0]?.url || product?.images?.[0]?.src) ||
+    null;
+
+  useEffect(() => {
+    setImageError(false);
+  }, [imageUrl, productSlug, isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -26,6 +44,7 @@ export default function VariantSelectModal({ productSlug, isOpen, onClose }) {
       document.documentElement.style.overflow = '';
       document.body.style.overflow = '';
       setSelectedVariant(null);
+      setImageError(false);
     }
     return () => { 
       document.documentElement.style.overflow = '';
@@ -72,16 +91,24 @@ export default function VariantSelectModal({ productSlug, isOpen, onClose }) {
             <div className="flex flex-col gap-6">
               {/* Product Info */}
               <div className="flex gap-4 items-center">
-                <div className="relative w-16 h-16 bg-surface-2 rounded-sm overflow-hidden shrink-0">
-                  {selectedVariant?.images?.[0]?.url ? (
-                    <Image src={selectedVariant.images[0].url} alt={product.name} fill className="object-cover" />
-                  ) : product.thumbnail ? (
-                    <Image src={product.thumbnail} alt={product.name} fill className="object-cover" />
-                  ) : null}
+                <div className="relative w-16 h-16 bg-[#E6E2DC] rounded-md overflow-hidden shrink-0 border border-line/50">
+                  {imageUrl && !imageError ? (
+                    <Image
+                      src={imageUrl}
+                      alt={product.name || 'Product'}
+                      fill
+                      unoptimized
+                      sizes="64px"
+                      className="object-cover"
+                      onError={() => setImageError(true)}
+                    />
+                  ) : (
+                    <ProductImageFallback iconSize={20} textSize="text-[8px]" showBorder={false} />
+                  )}
                 </div>
-                <div>
-                  <h3 className="font-medium leading-snug">{product.name}</h3>
-                  {product.brand && <p className="text-xs text-muted mt-1">{product.brand.name}</p>}
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-medium leading-snug truncate">{product.name}</h3>
+                  {product.brand && <p className="text-xs text-muted mt-1 truncate">{product.brand.name}</p>}
                 </div>
               </div>
 
@@ -92,7 +119,10 @@ export default function VariantSelectModal({ productSlug, isOpen, onClose }) {
                   {product.variants.map((v) => {
                     const isSelected = selectedVariant?.id === v.id;
                     const inv = v.inventory;
-                    const inStock = inv && inv.status !== 'out_of_stock' && inv.quantity > 0;
+                    const variantStock = inv?.quantity !== undefined && inv?.quantity !== null
+                      ? Number(inv.quantity)
+                      : (v.stock !== undefined && v.stock !== null ? Number(v.stock) : Number(product?.stock ?? 0));
+                    const inStock = inv?.status !== 'out_of_stock' && v.stockStatus !== 'out_of_stock' && variantStock > 0;
 
                     return (
                       <button
@@ -151,9 +181,16 @@ function CartControls({ product, variant, cart, addItem, updateItemByVariant, on
 
   const handleAdd = async () => {
     setLoading(true);
-    await addItem(product.id, 1, variant.id);
-    setLoading(false);
-    onClose();
+    try {
+      const res = await addItem(product.id, 1, variant.id);
+      if (res && res.success !== false) {
+        onClose();
+      }
+    } catch {
+      // toast handled
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleUpdate = async (newQty) => {

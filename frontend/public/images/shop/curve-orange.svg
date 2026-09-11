@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 50" fill="none">
+  <!-- Wavy Dashed Path -->
+  <path
+    d="M 6 38 C 24 14, 52 8, 76 22 C 98 34, 118 20, 134 12"
+    stroke="#EE7E32"
+    stroke-width="2.2"
+    stroke-linecap="round"
+    stroke-dasharray="6 5"
+    opacity="0.85"
+  />
+  <!-- Subtle Counter Trail -->
+  <path
+    d="M 18 42 C 38 24, 66 18, 90 30 C 110 40, 126 28, 136 22"
+    stroke="#E26D2B"
+    stroke-width="1.2"
+    stroke-linecap="round"
+    stroke-dasharray="3 5"
+    opacity="0.4"
+  />
+  <!-- Tapering Playful Spark Dots -->
+  <circle cx="76" cy="22" r="2.8" fill="#EE7E32" />
+  <circle cx="114" cy="18" r="2" fill="#EE7E32" opacity="0.8" />
+  <circle cx="134" cy="12" r="2.5" fill="#E26D2B" />
+</svg>

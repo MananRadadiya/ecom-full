@@ -4,6 +4,7 @@ const c = require('../controllers/order.controller');
 const authenticate = require('../../../common/middleware/authenticate');
 const authorizePermission = require('../../../common/middleware/authorizePermission');
 const validate = require('../../../common/middleware/validate');
+const audit = require('../../../common/middleware/auditLogger');
 const { createOrderSchema } = require('../validators/order.validator');
 
 const auth = [authenticate];
@@ -19,6 +20,7 @@ router.patch('/:id/cancel', ...auth, c.cancelOrder);
 // Payment routes
 router.post('/:id/payment', ...auth, c.createPaymentOrder);
 router.post('/payment/verify', ...auth, c.verifyPayment);
+router.post('/:id/payment/switch-cod', ...auth, c.switchToCOD);
 router.post('/webhook/razorpay', c.razorpayWebhook);
 
 // Admin routes with granular RBAC permissions
@@ -30,9 +32,9 @@ router.post('/ai-summary', ...canRead, c.getAiSummary);
 router.get('/:id', ...canRead, c.getOrderById);
 router.get('/:id/packing-slip', ...canRead, c.getPackingSlip);
 
-router.patch('/:id/status', ...canUpdate, c.updateOrderStatus);
-router.patch('/:id/revert-status', ...canUpdate, c.revertOrderStatus);
-router.patch('/:id/delivery-agent', ...canUpdate, c.assignDeliveryAgent);
-router.patch('/:id/admin-cancel', ...canUpdate, c.adminCancelOrder);
+router.patch('/:id/status', ...canUpdate, audit('orders', 'update'), c.updateOrderStatus);
+router.patch('/:id/revert-status', ...canUpdate, audit('orders', 'update'), c.revertOrderStatus);
+router.patch('/:id/delivery-agent', ...canUpdate, audit('orders', 'update'), c.assignDeliveryAgent);
+router.patch('/:id/admin-cancel', ...canUpdate, audit('orders', 'delete'), c.adminCancelOrder);
 
 module.exports = router;

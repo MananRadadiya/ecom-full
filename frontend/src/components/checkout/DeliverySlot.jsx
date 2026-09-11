@@ -67,8 +67,8 @@ export default function DeliverySlot({ selectedSlot, onSelect, onNext, onBack })
         if (generatedDays.length > 0) {
           setSelectedDate(generatedDays[0].id);
         }
-      } catch (err) {
-        console.error(err);
+      } catch {
+        // Handled silently
       } finally {
         setLoading(false);
       }

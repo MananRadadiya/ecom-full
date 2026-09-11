@@ -54,9 +54,8 @@ export default async function sitemap() {
     ];
 
     return [...staticUrls, ...categoryUrls, ...productUrls];
-  } catch (error) {
-    console.error('Error generating sitemap:', error);
-    // Return minimal sitemap on error
+  } catch {
+    // Return minimal static sitemap if backend is offline during build
     return [
       {
         url: baseUrl,

@@ -203,9 +203,6 @@ export default function PersonalInformationPage() {
       setMobileOtp('');
       setMobileVerifyPassword('');
     } catch (error) {
-      console.log("Profile Save Error:", error.message);
-      console.log("Error details:", JSON.stringify(error.errors, null, 2));
-      
       if (error.errors?.[0]?.requiresVerification) {
         setShowMobileVerificationModal(true);
       } else if (error.errors?.[0]?.requiresMobileOtp) {
@@ -284,7 +281,7 @@ export default function PersonalInformationPage() {
       toast.success('Password changed successfully');
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
     } catch (error) {
-      toast.error(error.response?.data?.message || 'Failed to change password');
+      toast.error(error.message || 'Failed to change password');
     } finally {
       setLoading(false);
     }
@@ -297,7 +294,7 @@ export default function PersonalInformationPage() {
       setShowForgotPwdModal(true);
       toast.success('Password reset OTP sent to your email');
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || 'Failed to send OTP');
+      toast.error(err.message || 'Failed to send OTP');
     } finally {
       setForgotPwdLoading(false);
     }
@@ -321,7 +318,7 @@ export default function PersonalInformationPage() {
       setForgotPwdNew('');
       setForgotPwdConfirm('');
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || 'Failed to reset password');
+      toast.error(err.message || 'Failed to reset password');
     } finally {
       setForgotPwdLoading(false);
     }

@@ -6,6 +6,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { CartProvider } from '@/hooks/useCart';
 import { WishlistProvider } from '@/hooks/useWishlist';
 import { SettingsProvider } from '@/context/SettingsContext';
+import GlobalImageFallback from '@/components/ui/GlobalImageFallback';
 
 export const metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'),
@@ -43,8 +44,31 @@ function Providers({ children }) {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
-      <body className="flex flex-col min-h-screen">
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                if (typeof window === 'undefined') return;
+                var origError = console.error;
+                console.error = function() {
+                  var args = Array.prototype.slice.call(arguments);
+                  var text = args.map(function(a) {
+                    return typeof a === 'string' ? a : (a && a.message ? a.message : '');
+                  }).join(' ');
+                  if (text.indexOf('fdprocessedid') !== -1 || text.indexOf('__gcr') !== -1 || text.indexOf('hydration') !== -1 && (text.indexOf('__gcr') !== -1 || text.indexOf('fdprocessedid') !== -1)) {
+                    return;
+                  }
+                  return origError.apply(console, args);
+                };
+              })();
+            `,
+          }}
+        />
+      </head>
+      <body className="flex flex-col min-h-screen" suppressHydrationWarning>
+        <GlobalImageFallback />
         <Providers>
           <Toaster 
             position="bottom-center" 

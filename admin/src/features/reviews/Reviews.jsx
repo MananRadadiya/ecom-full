@@ -3,6 +3,7 @@ import { Star, Check, X, Trash2, MessageSquare, ChevronLeft, ChevronRight, Chevr
 import toast from 'react-hot-toast';
 import apiClient from '../../lib/apiClient';
 import Pagination from '../../components/ui/Pagination';
+import { useConfirm } from '../../context/ConfirmContext';
 
 
 
@@ -26,31 +27,56 @@ const timeAgo = (date) => {
 };
 
 export default function Reviews() {
+  const confirm = useConfirm();
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
   const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
   const [expandedId, setExpandedId] = useState(null);
   const [replyingId, setReplyingId] = useState(null);
   const [replyText, setReplyText] = useState('');
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(15);
+  const [limit, setLimit] = useState(20);
   const [meta, setMeta] = useState(null);
+  const [stats, setStats] = useState({
+    total: 0,
+    pending: 0,
+    approved: 0,
+    rejected: 0,
+    avgRating: '0.0',
+    approvedPercent: 0,
+  });
+
+  // Debounced search typing
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (searchInput !== search) {
+        setSearch(searchInput);
+        setPage(1);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, search]);
 
   const fetchReviews = useCallback(async () => {
     setLoading(true);
     try {
       const params = { page, limit };
       if (statusFilter) params.status = statusFilter;
+      if (search.trim()) params.search = search.trim();
       const res = await apiClient.get('/reviews/admin/all', params);
       setReviews(res.data || []);
       setMeta(res.meta || null);
+      if (res.meta?.stats) {
+        setStats(res.meta.stats);
+      }
     } catch (err) {
       toast.error(err.message || 'Failed to load reviews');
     } finally {
       setLoading(false);
     }
-  }, [page, statusFilter]);
+  }, [page, limit, statusFilter, search]);
 
   useEffect(() => { fetchReviews(); }, [fetchReviews]);
 
@@ -58,15 +84,22 @@ export default function Reviews() {
     try {
       const res = await apiClient.patch(`/reviews/${id}/status`, { status });
       setReviews(prev => prev.map(r => (r.id || r._id) === id ? { ...r, status: res.data.status } : r));
+      fetchReviews();
       toast.success(`Review ${status}`);
     } catch (err) { toast.error(err.message || 'Failed to update status'); }
   };
 
   const deleteReview = async (id) => {
-    if (!confirm('Delete this review permanently?')) return;
+    const ok = await confirm({
+      title: 'Delete Review',
+      message: 'Are you sure you want to permanently delete this review? This cannot be undone.',
+      confirmText: 'Delete Review',
+      confirmStyle: 'btn-danger',
+    });
+    if (!ok) return;
     try {
       await apiClient.delete(`/reviews/${id}`);
-      setReviews(prev => prev.filter(r => (r.id || r._id) !== id));
+      fetchReviews();
       toast.success('Review deleted');
     } catch (err) { toast.error(err.message || 'Failed to delete'); }
   };
@@ -94,29 +127,15 @@ export default function Reviews() {
     </span>
   );
 
-  // ── Filters ──
-  const filtered = reviews
-    .filter(r => !statusFilter || r.status === statusFilter)
-    .filter(r =>
-      r.user?.name?.toLowerCase().includes(search.toLowerCase()) ||
-      r.product?.name?.toLowerCase().includes(search.toLowerCase()) ||
-      r.comment?.toLowerCase().includes(search.toLowerCase())
-    );
-
-  // ── Stats ──
-  const stats = {
-    total: reviews.length,
-    pending: reviews.filter(r => r.status === 'pending').length,
-    avgRating: reviews.length ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1) : '0.0',
-    approvedPercent: reviews.length ? Math.round((reviews.filter(r => r.status === 'approved').length / reviews.length) * 100) : 0,
-  };
+  // Filtered reviews (already filtered and paginated on server)
+  const filtered = reviews;
 
   // ── Status counts for tabs ──
   const statusCounts = {
-    '': reviews.length,
-    pending: reviews.filter(r => r.status === 'pending').length,
-    approved: reviews.filter(r => r.status === 'approved').length,
-    rejected: reviews.filter(r => r.status === 'rejected').length,
+    '': stats.total,
+    pending: stats.pending,
+    approved: stats.approved,
+    rejected: stats.rejected,
   };
 
   return (
@@ -196,10 +215,19 @@ export default function Reviews() {
           <input
             type="text"
             placeholder="Search reviews…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="form-input pl-8 w-56 text-sm"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            className="form-input pl-8 pr-8 w-56 text-sm"
           />
+          {searchInput && (
+            <button
+              onClick={() => { setSearchInput(''); setSearch(''); setPage(1); }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink transition-colors"
+              title="Clear search"
+            >
+              <X size={13} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -401,7 +429,7 @@ export default function Reviews() {
       limit={limit} 
       setLimit={setLimit} 
       totalPages={meta?.totalPages || 1} 
-      totalItems={meta?.totalItems || reviews.length} 
+      totalItems={meta?.totalItems ?? meta?.total ?? reviews.length} 
     />
     </>
   )}

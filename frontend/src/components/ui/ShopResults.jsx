@@ -18,7 +18,8 @@ const reviewFormatter = new Intl.NumberFormat('en-IN', {
 
 function ListCardImage({ p, offer }) {
   const [imageFailed, setImageFailed] = useState(false);
-  const isInStock = p.stock !== 0;
+  const productStock = Number(p.stock ?? 0);
+  const isInStock = p.stockStatus !== 'out_of_stock' && productStock > 0;
   const mrp = Number(p.mrp || p.price);
   const price = Number(p.price);
   const discount = Math.max(0, Number(calcDiscountPercent(mrp, price)) || 0);
@@ -72,9 +73,11 @@ function ListCard({ p, offer, onAdd, onSave, onSetQty, getItemQuantity, wished, 
   const mrp = selectedSummary
     ? Number(selectedSummary.mrp)
     : Number(p.defaultVariant?.mrp ?? p.mrp ?? price);
+  const productStock = Number(p.stock ?? 0);
+  const variantStock = variant?.stock !== undefined && variant?.stock !== null ? Number(variant.stock) : productStock;
   const inStock = selectedSummary
-    ? selectedSummary.inStock
-    : p.stockStatus !== 'out_of_stock';
+    ? (Boolean(selectedSummary.inStock) && Number(selectedSummary.stock ?? 1) > 0)
+    : (p.stockStatus !== 'out_of_stock' && productStock > 0 && variantStock > 0);
   const discount = calcDiscountPercent(mrp, price);
   const savingsAmount = mrp > price ? mrp - price : 0;
 
@@ -90,20 +93,30 @@ function ListCard({ p, offer, onAdd, onSave, onSetQty, getItemQuantity, wished, 
   const brandName = typeof p.brand === 'object' ? p.brand?.name : p.brand;
   const tagLabel = p.isOrganic ? 'Organic' : p.isFeatured ? 'Featured' : '';
 
-  const handleAddClick = (e) => {
+  const handleAddClick = async (e) => {
     e.preventDefault();
+    if (!inStock) return;
     // Always add the selected (or default) variant directly
     // Popup is only accessible via "+N more" chip
     const addVariant = selectedSummary
       ? { id: selectedSummary.id, price: selectedSummary.price, mrp: selectedSummary.mrp }
       : variant;
-    if (addVariant) onAdd(p, addVariant);
+    if (addVariant && typeof onAdd === 'function') {
+      try {
+        await onAdd(p, addVariant);
+      } catch {
+        // toast handled
+      }
+    }
   };
 
   return (
-    <article className="list-card group relative">
+    <article className="group relative flex flex-row gap-4 py-4 border-0 border-b border-[var(--line-strong)] rounded-none bg-transparent min-h-0 shadow-none sm:grid sm:grid-cols-[160px_minmax(0,1fr)_180px] lg:grid-cols-[220px_minmax(0,1fr)_200px] sm:min-h-[180px] lg:min-h-[220px] sm:bg-[oklch(0.976_0.003_82)] sm:border sm:border-[var(--line)] sm:rounded-[18px] sm:overflow-hidden sm:p-0 sm:transition-all sm:duration-200 sm:hover:-translate-y-0.5 sm:hover:border-[var(--line-strong)] sm:hover:shadow-[0_12px_32px_oklch(0.2_0.02_55/0.08)]">
       {/* Media */}
-      <Link href={`/product/${p.slug}`} className="list-card-media">
+      <Link
+        href={`/product/${p.slug}`}
+        className="w-[110px] h-[110px] shrink-0 rounded-lg border border-[var(--line-light,oklch(0.92_0.01_60))] bg-transparent flex items-center justify-center relative overflow-visible sm:w-auto sm:h-auto sm:rounded-none sm:border-0 sm:overflow-hidden sm:bg-[var(--bg-section-a)] sm:block [&_img]:transition-transform [&_img]:duration-300 sm:group-hover:[&_img]:scale-[1.035]"
+      >
         <ListCardImage p={p} offer={offer} />
         {/* Out of stock overlay */}
         {!inStock && (
@@ -131,9 +144,10 @@ function ListCard({ p, offer, onAdd, onSave, onSetQty, getItemQuantity, wished, 
       </Link>
 
       {/* Info */}
-      <div className="list-card-info">
+      <div className="flex-1 p-0 flex flex-col justify-start relative sm:p-4 lg:p-6 sm:justify-center">
         {/* MOBILE Wishlist */}
         <button
+          suppressHydrationWarning
           type="button"
           onClick={(e) => { e.preventDefault(); onSave(p); }}
           className="sm:hidden absolute top-0 right-0 p-1"
@@ -177,6 +191,7 @@ function ListCard({ p, offer, onAdd, onSave, onSetQty, getItemQuantity, wished, 
                 const isSelected = chip.id === selectedVariantId;
                 return (
                   <button
+                    suppressHydrationWarning
                     key={chip.id}
                     type="button"
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); setSelectedVariantId(chip.id); }}
@@ -197,6 +212,7 @@ function ListCard({ p, offer, onAdd, onSave, onSetQty, getItemQuantity, wished, 
               })}
               {extraCount > 0 && (
                 <button
+                  suppressHydrationWarning
                   type="button"
                   onClick={(e) => { e.preventDefault(); e.stopPropagation(); setModalProduct(p); }}
                   className="inline-flex items-center h-[24px] sm:h-[28px] px-2 sm:px-2.5 rounded-lg text-[10px] sm:text-[11px] font-semibold border border-dashed transition-all duration-150 leading-none whitespace-nowrap"
@@ -244,6 +260,7 @@ function ListCard({ p, offer, onAdd, onSave, onSetQty, getItemQuantity, wished, 
             cartQty > 0 ? (
               <div className="flex h-8 w-full items-center justify-between overflow-hidden rounded-xl border border-ink bg-paper">
                 <button
+                  suppressHydrationWarning
                   className="flex h-full w-7 items-center justify-center transition-colors hover:bg-surface-2 text-ink shrink-0"
                   onClick={(e) => { e.preventDefault(); onSetQty(p.id, activeVariantId, cartQty - 1); }}
                 >
@@ -251,6 +268,7 @@ function ListCard({ p, offer, onAdd, onSave, onSetQty, getItemQuantity, wished, 
                 </button>
                 <div className="flex-1 bg-ink text-paper h-full flex items-center justify-center text-[13px] font-bold tabular-nums">{cartQty}</div>
                 <button
+                  suppressHydrationWarning
                   className="flex h-full w-7 items-center justify-center transition-colors hover:bg-surface-2 text-ink shrink-0"
                   onClick={(e) => { e.preventDefault(); onSetQty(p.id, activeVariantId, cartQty + 1); }}
                 >
@@ -259,6 +277,7 @@ function ListCard({ p, offer, onAdd, onSave, onSetQty, getItemQuantity, wished, 
               </div>
             ) : (
               <button
+                suppressHydrationWarning
                 onClick={handleAddClick}
                 className="flex w-full h-8 items-center justify-center rounded-xl text-[12px] font-bold bg-ink text-paper transition-all active:scale-[0.97] hover:bg-accent"
               >
@@ -274,9 +293,10 @@ function ListCard({ p, offer, onAdd, onSave, onSetQty, getItemQuantity, wished, 
       </div>
 
       {/* Desktop Actions */}
-      <div className="hidden sm:flex list-card-actions">
+      <div className="hidden sm:flex flex-col justify-center gap-3 p-4 lg:p-6 border-l border-[var(--line)]">
         {/* Wishlist */}
         <button
+          suppressHydrationWarning
           type="button"
           onClick={(e) => { e.preventDefault(); onSave(p); }}
           aria-label={wished ? `Remove ${p.name} from wishlist` : `Save ${p.name} to wishlist`}
@@ -300,6 +320,7 @@ function ListCard({ p, offer, onAdd, onSave, onSetQty, getItemQuantity, wished, 
             cartQty > 0 ? (
               <div className="grid h-11 grid-cols-[44px_1fr_44px] overflow-hidden rounded-xl border" style={{ borderColor: 'var(--ink)' }}>
                 <button
+                  suppressHydrationWarning
                   className="grid place-items-center transition-colors hover:bg-surface-2"
                   style={{ color: 'var(--ink)' }}
                   onClick={(e) => { e.preventDefault(); onSetQty(p.id, activeVariantId, cartQty - 1); }}
@@ -309,6 +330,7 @@ function ListCard({ p, offer, onAdd, onSave, onSetQty, getItemQuantity, wished, 
                 </button>
                 <div className="grid place-items-center bg-ink text-paper text-[13px] font-bold tabular-nums">{cartQty}</div>
                 <button
+                  suppressHydrationWarning
                   className="grid place-items-center transition-colors hover:bg-surface-2"
                   style={{ color: 'var(--ink)' }}
                   onClick={(e) => { e.preventDefault(); onSetQty(p.id, activeVariantId, cartQty + 1); }}
@@ -319,6 +341,7 @@ function ListCard({ p, offer, onAdd, onSave, onSetQty, getItemQuantity, wished, 
               </div>
             ) : (
               <button
+                suppressHydrationWarning
                 onClick={handleAddClick}
                 className="flex w-full h-11 items-center justify-center gap-2 rounded-xl text-[13px] font-semibold bg-ink text-paper transition-all active:scale-[0.97] hover:bg-accent"
               >
@@ -367,10 +390,10 @@ export default function ShopResults({
     return (
       <>
         {/* Toolbar even on empty state */}
-        <div className="shop-toolbar flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-3">
-          <div className="toolbar-count-chip flex items-center gap-1.5">
+        <div className="bg-[oklch(0.976_0.003_82)] border border-[var(--line)] rounded-2xl p-2.5 sm:px-3.5 shadow-[0_10px_28px_oklch(0.2_0.01_55/0.07)] flex flex-col sm:flex-row items-start sm:items-center justify-between mb-6 gap-3">
+          <div className="flex items-center gap-1.5 h-10 px-3.5 rounded-[10px] bg-[var(--bg-section-a)] text-[13px] text-muted">
             <span>Showing</span>
-            <strong>0 products</strong>
+            <strong className="text-ink font-semibold">0 products</strong>
           </div>
         </div>
 
@@ -389,12 +412,12 @@ export default function ShopResults({
   return (
     <div>
       {/* ── Floating Toolbar — Full width above grid ── */}
-      <div className="shop-toolbar flex flex-col sm:flex-row items-stretch sm:items-center justify-between mb-6 gap-3 sm:gap-4">
+      <div className="bg-[oklch(0.976_0.003_82)] border border-[var(--line)] rounded-2xl p-3 sm:px-4 sm:py-3.5 shadow-[0_10px_28px_oklch(0.2_0.01_55/0.07)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between mb-6 gap-3.5 sm:gap-4">
         {/* Mobile Row 1 / Desktop Left */}
-        <div className="flex items-center justify-between w-full sm:w-auto">
-          <div className="toolbar-count-chip flex items-center gap-1.5 h-10 px-3 rounded-lg bg-surface-2">
+        <div className="flex items-center justify-between w-full sm:w-auto gap-3">
+          <div className="flex items-center gap-1.5 h-10 px-3.5 rounded-xl bg-surface-2 border border-line/50">
             <span className="text-[13px] text-muted">Showing</span>
-            <strong className="text-[13px] text-ink">{totalCount || products.length} products</strong>
+            <strong className="text-[13px] text-ink font-semibold">{totalCount || products.length} products</strong>
           </div>
           <div className="block lg:hidden">
             {mobileFilters}
@@ -402,25 +425,35 @@ export default function ShopResults({
         </div>
 
         {/* Mobile Row 2 / Desktop Right */}
-        <div className="flex items-center justify-between w-full sm:w-auto sm:gap-3 flex-1">
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0 pr-1.5 sm:pr-0">
+        <div className="flex items-center justify-between w-full sm:w-auto sm:gap-3 flex-1 gap-2.5">
+          <div className="flex items-center gap-2 flex-1 min-w-0">
             {sortControls}
           </div>
 
-          <div className="view-toggle">
+          <div className="flex h-10 overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--bg-surface)] shrink-0">
             <button
+              suppressHydrationWarning
               onClick={() => setAndStore('grid')}
               aria-label="Grid view"
               aria-pressed={view === 'grid'}
-              className={`view-toggle-btn ${view === 'grid' ? 'active' : ''}`}
+              className={`w-10 grid place-items-center transition-all duration-150 cursor-pointer border-0 ${
+                view === 'grid'
+                  ? 'bg-ink text-paper'
+                  : 'bg-transparent text-muted hover:bg-[var(--bg-section-a)] hover:text-ink'
+              }`}
             >
               <LayoutGrid size={16} strokeWidth={1.5} />
             </button>
             <button
+              suppressHydrationWarning
               onClick={() => setAndStore('list')}
               aria-label="List view"
               aria-pressed={view === 'list'}
-              className={`view-toggle-btn ${view === 'list' ? 'active' : ''}`}
+              className={`w-10 grid place-items-center transition-all duration-150 cursor-pointer border-0 ${
+                view === 'list'
+                  ? 'bg-ink text-paper'
+                  : 'bg-transparent text-muted hover:bg-[var(--bg-section-a)] hover:text-ink'
+              }`}
             >
               <Rows3 size={16} strokeWidth={1.5} />
             </button>

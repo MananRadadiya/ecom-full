@@ -12,8 +12,8 @@ const addToCart = asyncHandler(async (req, res) => {
     const cart = await cartService.addItem(req.user._id, req.body);
     ApiResponse.ok(cart, 'Added to cart').send(res);
   } catch (error) {
-    if (error.statusCode === 400 && error.message.includes('units available')) {
-      return res.status(200).json({ success: false, message: error.message });
+    if (error.statusCode === 400 || error.statusCode === 404 || error.message?.toLowerCase().includes('stock') || error.message?.toLowerCase().includes('units available') || error.message?.toLowerCase().includes('unavailable')) {
+      return res.status(200).json({ success: false, message: error.message || 'Product is currently unavailable' });
     }
     throw error;
   }
@@ -24,16 +24,24 @@ const updateCartItem = asyncHandler(async (req, res) => {
     const cart = await cartService.updateItem(req.user._id, req.params.itemId, req.body.quantity);
     ApiResponse.ok(cart, 'Cart updated').send(res);
   } catch (error) {
-    if (error.statusCode === 400 && error.message.includes('units available')) {
-      return res.status(200).json({ success: false, message: error.message });
+    if (error.statusCode === 400 || error.message?.toLowerCase().includes('stock') || error.message?.toLowerCase().includes('units available')) {
+      return res.status(200).json({ success: false, message: error.message || 'Unable to update item quantity' });
     }
     throw error;
   }
 });
 
 const removeCartItem = asyncHandler(async (req, res) => {
-  const cart = await cartService.removeItem(req.user._id, req.params.itemId);
-  ApiResponse.ok(cart, 'Item removed').send(res);
+  try {
+    const cart = await cartService.removeItem(req.user._id, req.params.itemId);
+    ApiResponse.ok(cart, 'Item removed').send(res);
+  } catch (error) {
+    if (error.statusCode === 400 || error.statusCode === 404) {
+      const cart = await cartService.getCart(req.user._id);
+      return ApiResponse.ok(cart, 'Item removed').send(res);
+    }
+    throw error;
+  }
 });
 
 const clearCart = asyncHandler(async (req, res) => {
@@ -48,18 +56,40 @@ const saveForLater = asyncHandler(async (req, res) => {
 });
 
 const moveToCart = asyncHandler(async (req, res) => {
-  const cart = await cartService.moveToCart(req.user._id, req.params.savedId);
-  ApiResponse.ok(cart, 'Moved to cart').send(res);
+  try {
+    const cart = await cartService.moveToCart(req.user._id, req.params.savedId);
+    ApiResponse.ok(cart, 'Moved to cart').send(res);
+  } catch (error) {
+    if (error.statusCode === 400 || error.message?.toLowerCase().includes('stock') || error.message?.toLowerCase().includes('units available')) {
+      return res.status(200).json({ success: false, message: error.message || 'Product is currently out of stock' });
+    }
+    throw error;
+  }
 });
 
 const removeSaved = asyncHandler(async (req, res) => {
-  const cart = await cartService.removeSaved(req.user._id, req.params.savedId);
-  ApiResponse.ok(cart, 'Removed').send(res);
+  try {
+    const cart = await cartService.removeSaved(req.user._id, req.params.savedId);
+    ApiResponse.ok(cart, 'Removed').send(res);
+  } catch (error) {
+    if (error.statusCode === 400 || error.statusCode === 404) {
+      const cart = await cartService.getCart(req.user._id);
+      return ApiResponse.ok(cart, 'Saved item removed').send(res);
+    }
+    throw error;
+  }
 });
 
 const applyCoupon = asyncHandler(async (req, res) => {
-  const cart = await cartService.applyCoupon(req.user._id, req.body.couponCode);
-  ApiResponse.ok(cart, 'Coupon applied').send(res);
+  try {
+    const cart = await cartService.applyCoupon(req.user._id, req.body.couponCode);
+    ApiResponse.ok(cart, 'Coupon applied').send(res);
+  } catch (error) {
+    if (error.statusCode === 400 || error.statusCode === 404 || error.statusCode === 409) {
+      return res.status(200).json({ success: false, message: error.message || 'Invalid coupon code' });
+    }
+    throw error;
+  }
 });
 
 const removeCoupon = asyncHandler(async (req, res) => {
@@ -68,8 +98,15 @@ const removeCoupon = asyncHandler(async (req, res) => {
 });
 
 const applyOffer = asyncHandler(async (req, res) => {
-  const cart = await cartService.applyOffer(req.user._id, req.body.offerId);
-  ApiResponse.ok(cart, 'Offer applied').send(res);
+  try {
+    const cart = await cartService.applyOffer(req.user._id, req.body.offerId);
+    ApiResponse.ok(cart, 'Offer applied').send(res);
+  } catch (error) {
+    if (error.statusCode === 400 || error.statusCode === 404) {
+      return res.status(200).json({ success: false, message: error.message || 'Unable to apply offer' });
+    }
+    throw error;
+  }
 });
 
 const removeOffer = asyncHandler(async (req, res) => {

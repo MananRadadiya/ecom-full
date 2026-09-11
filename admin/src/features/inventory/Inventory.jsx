@@ -1,19 +1,21 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import inventoryService from '../../lib/inventoryService';
 import toast from 'react-hot-toast';
 import { useConfirm } from '../../context/ConfirmContext';
 import Select from '../../components/ui/Select';
 import { DatePicker } from '../../components/ui/date-picker';
-import { Package, TrendingDown, AlertTriangle, ArrowDownUp, ClipboardList, Calendar, Layers, Download, Plus, ArrowRight, Search } from 'lucide-react';
+import { Package, TrendingDown, AlertTriangle, ArrowDownUp, ClipboardList, Calendar, Layers, Download, Plus, ArrowRight, Search, Boxes, ChevronDown, ChevronRight, ShoppingBag } from 'lucide-react';
 import TabBar from '../../components/ui/TabBar';
 import StockLevelBar from '../../components/ui/StockLevelBar';
 import Pagination from '../../components/ui/Pagination';
+import FallbackImage from '../../components/ui/FallbackImage';
 
 const WAREHOUSES = ['Main Warehouse', 'Cold Storage A', 'Retail Store Front'];
 
 const TABS = [
   { key: 'overview', label: 'Overview', icon: Package },
+  { key: 'stock', label: 'Stocks', icon: Boxes },
   { key: 'log', label: 'Movement Log', icon: ClipboardList },
   { key: 'batches', label: 'Batch Tracking', icon: Layers },
   { key: 'expiring', label: 'Expiring Soon', icon: Calendar },
@@ -91,6 +93,90 @@ export default function Inventory() {
   const [expPage, setExpPage] = useState(1);
   const [expLimit, setExpLimit] = useState(15);
 
+  // Stocks tab state
+  const [stockStatusFilter, setStockStatusFilter] = useState('all');
+  const [stockCategoryFilter, setStockCategoryFilter] = useState('');
+  const [expandedProductIds, setExpandedProductIds] = useState(new Set());
+  const [stockPage, setStockPage] = useState(1);
+  const [stockLimit, setStockLimit] = useState(15);
+
+  const toggleExpand = (productId) => {
+    setExpandedProductIds(prev => {
+      const next = new Set(prev);
+      if (next.has(productId)) next.delete(productId);
+      else next.add(productId);
+      return next;
+    });
+  };
+
+  const expandAll = () => {
+    setExpandedProductIds(new Set(allProducts.map(p => p.id || p._id)));
+  };
+
+  const collapseAll = () => {
+    setExpandedProductIds(new Set());
+  };
+
+  const categoriesList = useMemo(() => {
+    const map = new Map();
+    allProducts.forEach(p => {
+      if (p.category?.id && p.category?.name) {
+        map.set(String(p.category.id), p.category.name);
+      }
+    });
+    return Array.from(map.entries()).map(([value, label]) => ({ value, label }));
+  }, [allProducts]);
+
+  const stockStats = useMemo(() => {
+    let inStock = 0;
+    let lowStock = 0;
+    let outStock = 0;
+    let withVariants = 0;
+    let totalStockUnits = 0;
+
+    allProducts.forEach(p => {
+      const stockNum = Number(p.stock || 0);
+      const th = p.lowStockThreshold || 10;
+      totalStockUnits += stockNum;
+
+      if (stockNum === 0) outStock++;
+      else if (stockNum <= th) lowStock++;
+      else inStock++;
+
+      if (p.hasVariants || p.has_variants || (p.variants && p.variants.length > 0)) {
+        withVariants++;
+      }
+    });
+
+    return { inStock, lowStock, outStock, withVariants, total: allProducts.length, totalStockUnits };
+  }, [allProducts]);
+
+  const filteredStockProducts = allProducts.filter(p => {
+    const q = searchQuery.toLowerCase().trim();
+    const matchesSearch = !q || 
+      p.name?.toLowerCase().includes(q) ||
+      p.sku?.toLowerCase().includes(q) ||
+      p.category?.name?.toLowerCase().includes(q) ||
+      p.variants?.some(v => v.name?.toLowerCase().includes(q) || v.sku?.toLowerCase().includes(q));
+
+    if (!matchesSearch) return false;
+
+    if (stockCategoryFilter && String(p.category?.id || p.categoryId) !== String(stockCategoryFilter)) {
+      return false;
+    }
+
+    const stockNum = Number(p.stock || 0);
+    const threshold = p.lowStockThreshold || 10;
+    if (stockStatusFilter === 'in-stock') return stockNum > threshold;
+    if (stockStatusFilter === 'low-stock') return stockNum > 0 && stockNum <= threshold;
+    if (stockStatusFilter === 'out-of-stock') return stockNum === 0;
+    if (stockStatusFilter === 'with-variants') return p.hasVariants || p.has_variants || (p.variants && p.variants.length > 0);
+
+    return true;
+  });
+
+  const paginatedStockProducts = filteredStockProducts.slice((stockPage - 1) * stockLimit, stockPage * stockLimit);
+
   // Animated counters
   const animTotal = useAnimatedCounter(totalProducts);
   const animLow = useAnimatedCounter(low.length);
@@ -143,13 +229,13 @@ export default function Inventory() {
     finally { setExpLoading(false); }
   }, [expDays]);
 
-  useEffect(() => { if (tab === 'overview') loadOverview(); }, [tab, loadOverview]);
+  useEffect(() => { if (tab === 'overview' || tab === 'stock') loadOverview(); }, [tab, loadOverview]);
   useEffect(() => { if (tab === 'log') loadLogs(); }, [tab, loadLogs]);
   useEffect(() => { if (tab === 'batches') loadBatches(); }, [tab, loadBatches]);
   useEffect(() => { if (tab === 'expiring') loadExpiring(); }, [tab, loadExpiring]);
 
   const refreshActive = () => {
-    if (tab === 'overview') loadOverview();
+    if (tab === 'overview' || tab === 'stock') loadOverview();
     else if (tab === 'log') loadLogs();
     else if (tab === 'batches') loadBatches();
     else loadExpiring();
@@ -292,6 +378,275 @@ export default function Inventory() {
               </div>
             </>
           )}
+        </div>
+      )}
+
+      {/* ── Stocks Tab (Full Product & Variant Inventory) ── */}
+      {tab === 'stock' && (
+        <div className="space-y-4">
+          {/* Top Filter & Controls Bar */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-paper p-4 rounded-2xl border border-line shadow-sm">
+            {/* Filter Chips */}
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { key: 'all', label: `All Products (${stockStats.total})` },
+                { key: 'in-stock', label: `In Stock (${stockStats.inStock})`, color: 'text-ok hover:bg-ok/10' },
+                { key: 'low-stock', label: `Low Stock (${stockStats.lowStock})`, color: 'text-warn hover:bg-warn/10' },
+                { key: 'out-of-stock', label: `Out of Stock (${stockStats.outStock})`, color: 'text-bad hover:bg-bad/10' },
+                { key: 'with-variants', label: `Has Variants (${stockStats.withVariants})` },
+              ].map(chip => (
+                <button
+                  key={chip.key}
+                  onClick={() => { setStockStatusFilter(chip.key); setStockPage(1); }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    stockStatusFilter === chip.key
+                      ? 'bg-ink text-paper shadow-sm'
+                      : `bg-surface-2 text-muted hover:text-ink ${chip.color || ''}`
+                  }`}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Category dropdown & Expand All */}
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="w-44">
+                <Select
+                  value={stockCategoryFilter}
+                  onChange={(e) => { setStockCategoryFilter(e.target.value); setStockPage(1); }}
+                  options={[
+                    { label: 'All Categories', value: '' },
+                    ...categoriesList
+                  ]}
+                />
+              </div>
+              <button 
+                onClick={expandedProductIds.size > 0 ? collapseAll : expandAll} 
+                className="btn btn-secondary btn-sm text-xs font-semibold whitespace-nowrap"
+                title={expandedProductIds.size > 0 ? 'Collapse all variant tables' : 'Expand all variant tables'}
+              >
+                <Layers size={14} />
+                {expandedProductIds.size > 0 ? 'Collapse All' : 'Expand All'}
+              </button>
+            </div>
+          </div>
+
+          {/* Stock Table Card */}
+          <div className="card !p-0 overflow-hidden flex flex-col">
+            <div className="overflow-auto max-h-[calc(100vh-280px)] custom-scrollbar">
+              {ovLoading ? (
+                <div className="p-12 grid place-items-center"><span className="spinner spinner-lg" /></div>
+              ) : filteredStockProducts.length === 0 ? (
+                <div className="empty-state py-12">
+                  <div className="w-14 h-14 rounded-2xl bg-surface-3 grid place-items-center text-line-strong mb-3"><Boxes size={24} /></div>
+                  <div className="empty-state-title">No products found</div>
+                  <p className="empty-state-description">Try adjusting your search query or status filter.</p>
+                </div>
+              ) : (
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: 44 }}></th>
+                      <th>Product</th>
+                      <th>Category</th>
+                      <th>SKU</th>
+                      <th>Price</th>
+                      <th>Stock Left</th>
+                      <th>Status</th>
+                      <th className="text-right">Quick Actions</th>
+                    </tr>
+                  </thead>
+                  {paginatedStockProducts.map((p) => {
+                      const hasVariants = (p.hasVariants || p.has_variants) && p.variants?.length > 0;
+                      const isExpanded = expandedProductIds.has(p.id || p._id);
+                      const stockNum = Number(p.stock || 0);
+                      const threshold = p.lowStockThreshold || 10;
+                      const status = stockNum === 0 ? 'out' : stockNum <= threshold ? 'low' : 'ok';
+
+                      return (
+                        <tbody key={`prod-group-${p.id || p._id}`}>
+                          <tr 
+                            className={`group transition-colors ${hasVariants ? 'cursor-pointer hover:bg-surface-2/40' : ''}`}
+                            onClick={() => hasVariants && toggleExpand(p.id || p._id)}
+                          >
+                            <td className="text-center pl-4 pr-1">
+                              {hasVariants ? (
+                                <button 
+                                  type="button" 
+                                  onClick={(e) => { e.stopPropagation(); toggleExpand(p.id || p._id); }}
+                                  className="w-7 h-7 rounded-lg grid place-items-center text-muted hover:text-ink hover:bg-surface-3 transition-colors"
+                                  title={isExpanded ? 'Collapse variants' : 'Expand variants'}
+                                >
+                                  {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                                </button>
+                              ) : (
+                                <span className="w-2 h-2 rounded-full bg-line-strong inline-block" />
+                              )}
+                            </td>
+                            <td>
+                              <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-lg bg-surface-2 overflow-hidden shrink-0 grid place-items-center border border-line relative">
+                                  <FallbackImage src={p.thumbnail} alt={p.name} className="w-full h-full object-cover" icon={ShoppingBag} iconSize={16} />
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="font-semibold text-ink text-sm truncate max-w-[220px]">{p.name}</div>
+                                  {hasVariants ? (
+                                    <div className="flex items-center gap-1.5 mt-0.5">
+                                      <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold bg-violet-50 text-violet-600 border border-violet-200/50">
+                                        {p.variants.length} variants
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <span className="text-[11px] text-muted font-mono">{p.sku || '—'}</span>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                            <td>
+                              <span className="text-xs text-muted font-medium">{p.category?.name || '—'}</span>
+                            </td>
+                            <td>
+                              <span className="text-xs text-muted font-mono">{p.sku || (hasVariants ? `${p.variants.length} SKUs` : '—')}</span>
+                            </td>
+                            <td>
+                              <span className="text-sm font-semibold text-ink tnum">₹{p.price}</span>
+                            </td>
+                            <td>
+                              <div className="w-24">
+                                <div className="flex items-center justify-between mb-1">
+                                  <span className={`font-bold tnum text-sm ${status === 'ok' ? 'text-ok' : status === 'low' ? 'text-warn' : 'text-bad'}`}>
+                                    {stockNum} units
+                                  </span>
+                                </div>
+                                <StockLevelBar current={stockNum} threshold={threshold} />
+                              </div>
+                            </td>
+                            <td>
+                              <span className={`badge ${status === 'ok' ? 'badge-success' : status === 'low' ? 'badge-warning' : 'badge-error'}`}>
+                                {status === 'ok' ? 'In Stock' : status === 'low' ? 'Low Stock' : 'Out of Stock'}
+                              </span>
+                            </td>
+                            <td className="text-right" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center justify-end gap-1">
+                                <button
+                                  onClick={() => navigate(`/inventory/stock-in?productId=${p.id || p._id}`)}
+                                  className="btn btn-secondary btn-xs font-semibold"
+                                  title="Add stock"
+                                >
+                                  <Plus size={12} /> Stock In
+                                </button>
+                                <button
+                                  onClick={() => navigate(`/inventory/adjustment?productId=${p.id || p._id}`)}
+                                  className="btn btn-secondary btn-xs font-semibold"
+                                  title="Adjust stock"
+                                >
+                                  Adjust
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+
+                          {/* Expanded Variants Sub-Table */}
+                          {hasVariants && isExpanded && (
+                            <tr className="bg-surface-2/40 border-l-4 border-l-accent">
+                              <td colSpan={8} className="!p-0">
+                                <div className="py-3 px-4 sm:pl-14 sm:pr-6 bg-surface-2/20 space-y-2.5">
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                      <Layers size={14} className="text-accent" />
+                                      <span className="text-xs font-bold text-ink uppercase tracking-wider">
+                                        Variants for {p.name}
+                                      </span>
+                                    </div>
+                                    <span className="text-xs text-muted">
+                                      Combined Stock: <strong className="text-ink font-bold">{stockNum} units</strong>
+                                    </span>
+                                  </div>
+
+                                  <div className="border border-line rounded-xl overflow-hidden bg-paper shadow-sm">
+                                    <table className="w-full text-left text-xs">
+                                      <thead className="bg-surface-2/60 text-muted uppercase tracking-wider text-[10px] font-semibold border-b border-line">
+                                        <tr>
+                                          <th className="py-2.5 px-4">Variant Name / Size</th>
+                                          <th className="py-2.5 px-4">SKU</th>
+                                          <th className="py-2.5 px-4">Price / MRP</th>
+                                          <th className="py-2.5 px-4">Stock Left</th>
+                                          <th className="py-2.5 px-4">Status</th>
+                                          <th className="py-2.5 px-4 text-right">Actions</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody className="divide-y divide-line">
+                                        {p.variants.map((v, vIdx) => {
+                                          const vStock = Number(v.stock ?? 0);
+                                          const vStatus = vStock === 0 ? 'out' : vStock <= threshold ? 'low' : 'ok';
+                                          return (
+                                            <tr key={v.id || vIdx} className="hover:bg-surface-2/30 transition-colors">
+                                              <td className="py-2.5 px-4 font-semibold text-ink flex items-center gap-2">
+                                                <span className="w-2 h-2 rounded-full bg-accent/70 shrink-0" />
+                                                {v.name}
+                                              </td>
+                                              <td className="py-2.5 px-4 font-mono text-muted">{v.sku || '—'}</td>
+                                              <td className="py-2.5 px-4 font-semibold text-ink">
+                                                ₹{v.price} {v.mrp > v.price && <span className="line-through text-muted text-[10px] ml-1">₹{v.mrp}</span>}
+                                              </td>
+                                              <td className="py-2.5 px-4">
+                                                <div className="w-24">
+                                                  <span className={`font-bold tnum ${vStatus === 'ok' ? 'text-ok' : vStatus === 'low' ? 'text-warn' : 'text-bad'}`}>
+                                                    {vStock} units
+                                                  </span>
+                                                  <StockLevelBar current={vStock} threshold={threshold} />
+                                                </div>
+                                              </td>
+                                              <td className="py-2.5 px-4">
+                                                <span className={`badge ${vStatus === 'ok' ? 'badge-success' : vStatus === 'low' ? 'badge-warning' : 'badge-error'}`}>
+                                                  {vStatus === 'ok' ? 'In Stock' : vStatus === 'low' ? 'Low Stock' : 'Out of Stock'}
+                                                </span>
+                                              </td>
+                                              <td className="py-2.5 px-4 text-right">
+                                                <div className="flex items-center justify-end gap-1.5">
+                                                  <button
+                                                    onClick={() => navigate(`/inventory/stock-in?productId=${p.id || p._id}&variantId=${v.id}`)}
+                                                    className="btn btn-secondary btn-xs font-semibold"
+                                                    title={`Stock in for ${v.name}`}
+                                                  >
+                                                    <Plus size={11} /> Stock In
+                                                  </button>
+                                                  <button
+                                                    onClick={() => navigate(`/inventory/adjustment?productId=${p.id || p._id}&variantId=${v.id}`)}
+                                                    className="btn btn-secondary btn-xs font-semibold"
+                                                    title={`Adjust stock for ${v.name}`}
+                                                  >
+                                                    Adjust
+                                                  </button>
+                                                </div>
+                                              </td>
+                                            </tr>
+                                          );
+                                        })}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      );
+                    })}
+                </table>
+              )}
+            </div>
+          </div>
+
+          <Pagination
+            page={stockPage}
+            setPage={setStockPage}
+            limit={stockLimit}
+            setLimit={setStockLimit}
+            totalPages={Math.ceil(filteredStockProducts.length / stockLimit) || 1}
+            totalItems={filteredStockProducts.length}
+          />
         </div>
       )}
 

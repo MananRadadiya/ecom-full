@@ -26,8 +26,9 @@ export default function PaymentMethod({ selectedPayment, onSelect, onNext, onBac
         } else if (!selectedPayment) {
           onSelect('online'); // default to standard online if no saved payments
         }
-      } catch (error) {
-        console.error('Failed to load saved payments:', error);
+      } catch {
+        // Fall back gracefully to online method
+        if (!selectedPayment) onSelect('online');
       } finally {
         setLoading(false);
       }

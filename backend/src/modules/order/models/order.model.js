@@ -78,7 +78,8 @@ class OrderRepository {
       variantId: i.variantId,
       name: i.name,
       image: i.image,
-      variantName: i.variantName,
+      variantName: i.variantName || i.variant_name || null,
+      packLabel: i.variantName || i.variant_name || null,
       sku: i.sku,
       quantity: i.quantity,
       price: Number(i.price),
@@ -237,16 +238,126 @@ class OrderRepository {
   }
 
   // ─── Admin: all orders (paginated) ───────────────
-  async findAll({ page = 1, limit = 15, status, paymentStatus, userId, search } = {}) {
+  async findAll({
+    page = 1,
+    limit = 15,
+    status,
+    paymentStatus,
+    paymentMethod,
+    deliveryAgent,
+    userId,
+    search,
+    dateFrom,
+    dateTo,
+    minTotal,
+    maxTotal,
+    customer,
+    itemCount,
+    couponCode,
+    slotLabel,
+  } = {}) {
     const offset = (page - 1) * limit;
     let where = '1=1';
     const params = [];
-    if (status) { where += ' AND o.status = ?'; params.push(status); }
-    if (paymentStatus) { where += ' AND o.payment_status = ?'; params.push(paymentStatus); }
-    if (userId) { where += ' AND o.user_id = ?'; params.push(userId); }
-    if (search) { 
-      where += ' AND (o.order_id LIKE ? OR u.name LIKE ? OR u.email LIKE ?)'; 
-      params.push(`%${search}%`, `%${search}%`, `%${search}%`); 
+
+    if (status) {
+      where += ' AND o.status = ?';
+      params.push(status);
+    }
+
+    if (paymentStatus) {
+      const parts = String(paymentStatus)
+        .split(',')
+        .map(s => s.trim().toLowerCase())
+        .filter(Boolean);
+      const orClauses = [];
+      for (const p of parts) {
+        if (p === 'cod') {
+          orClauses.push("o.payment_method = 'cod'");
+        } else if (p === 'online') {
+          orClauses.push("(o.payment_method != 'cod' OR o.payment_method IS NULL)");
+        } else if (['paid', 'pending', 'failed', 'refunded'].includes(p)) {
+          orClauses.push('o.payment_status = ?');
+          params.push(p);
+        }
+      }
+      if (orClauses.length > 0) {
+        where += ` AND (${orClauses.join(' OR ')})`;
+      }
+    }
+
+    if (paymentMethod) {
+      if (paymentMethod === 'cod') {
+        where += " AND o.payment_method = 'cod'";
+      } else if (paymentMethod === 'online') {
+        where += " AND (o.payment_method != 'cod' OR o.payment_method IS NULL)";
+      }
+    }
+
+    if (deliveryAgent) {
+      if (deliveryAgent === 'unassigned') {
+        where += " AND (o.delivery_agent IS NULL OR o.delivery_agent = '')";
+      } else {
+        where += ' AND o.delivery_agent = ?';
+        params.push(deliveryAgent);
+      }
+    }
+
+    if (userId) {
+      where += ' AND o.user_id = ?';
+      params.push(userId);
+    }
+
+    if (dateFrom) {
+      where += ' AND o.created_at >= ?';
+      params.push(dateFrom);
+    }
+    if (dateTo) {
+      where += ' AND o.created_at <= ?';
+      params.push(dateTo);
+    }
+
+    if (minTotal !== undefined && minTotal !== null && minTotal !== '') {
+      where += ' AND o.total >= ?';
+      params.push(Number(minTotal));
+    }
+    if (maxTotal !== undefined && maxTotal !== null && maxTotal !== '') {
+      where += ' AND o.total <= ?';
+      params.push(Number(maxTotal));
+    }
+
+    if (customer) {
+      where += ' AND (u.name LIKE ? OR u.email LIKE ? OR u.mobile LIKE ? OR o.address_name LIKE ? OR o.address_mobile LIKE ?)';
+      params.push(`%${customer}%`, `%${customer}%`, `%${customer}%`, `%${customer}%`, `%${customer}%`);
+    }
+
+    if (search) {
+      where += ' AND (o.order_id LIKE ? OR u.name LIKE ? OR u.email LIKE ? OR u.mobile LIKE ? OR o.address_name LIKE ? OR o.address_mobile LIKE ?)';
+      params.push(`%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`, `%${search}%`);
+    }
+
+    if (couponCode) {
+      if (couponCode === 'any') {
+        where += " AND (o.coupon_code IS NOT NULL AND o.coupon_code != '')";
+      } else {
+        where += ' AND o.coupon_code = ?';
+        params.push(couponCode);
+      }
+    }
+
+    if (slotLabel) {
+      where += ' AND o.slot_label = ?';
+      params.push(slotLabel);
+    }
+
+    if (itemCount) {
+      if (itemCount === '1') {
+        where += ' AND (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) = 1';
+      } else if (itemCount === '2-5') {
+        where += ' AND (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) BETWEEN 2 AND 5';
+      } else if (itemCount === '5+') {
+        where += ' AND (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) >= 5';
+      }
     }
 
     const [rows] = await pool.query(

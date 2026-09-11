@@ -3,8 +3,7 @@
    Fonts: Manrope — single premium sans-serif system.
    Spacing: strict 8pt grid.
 */
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
-@import '../styles/component-overrides.css';
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Caveat:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -82,6 +81,34 @@
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* ═══ Header sticky wrapper — smooth margin transition ═══
+     Margin changes trigger layout reflow which is expensive.
+     We isolate the margin transition here with will-change
+     scoped to only when scrolled, so the browser can optimize. */
+  .header-sticky-wrap {
+    margin: 0;
+    padding: 0;
+    transition: margin 500ms cubic-bezier(0.4, 0, 0.2, 1),
+                padding 500ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .header-sticky-wrap.header-scrolled {
+    margin: 12px 16px 0;
+    will-change: margin;
+  }
+
+  @media (min-width: 640px) {
+    .header-sticky-wrap.header-scrolled {
+      margin: 14px 24px 0;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .header-sticky-wrap.header-scrolled {
+      margin: 16px 32px 0;
+    }
   }
 
   h1,
@@ -435,6 +462,8 @@
 
   .no-scrollbar {
     scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
   }
 
   .tnum {
@@ -505,3 +534,171 @@
   box-shadow: 0 1px 4px rgba(0,0,0,0.18);
   cursor: grab;
 }
+
+/* ─── Global Broken Image Styles ─── */
+img.img-fallback-applied {
+  object-fit: contain !important;
+  background-color: var(--surface-2, #F5EBDD) !important;
+  padding: 4px !important;
+  border-radius: inherit;
+}
+
+img:not([src]),
+img[src=""],
+img[src="null"],
+img[src="undefined"] {
+  visibility: hidden;
+}
+
+/* ─── Product Doodles & Visual Animations ─── */
+@keyframes floatGentle {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(1.2deg);
+  }
+}
+
+.animate-float-gentle {
+  animation: floatGentle 4.5s ease-in-out infinite;
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 3.5s ease-in-out infinite;
+}
+
+/* Global Hand Drag Scrolling State */
+.is-hand-dragging {
+  cursor: grabbing !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  scroll-snap-type: none !important;
+  scroll-behavior: auto !important;
+}
+
+.is-hand-dragging,
+.is-hand-dragging * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-user-drag: none !important;
+}
+
+/* Custom styling for html5-qrcode inside #reader */
+#reader {
+  border: none !important;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface-2, #f2eeea);
+}
+
+#reader__scan_region {
+  background: #000;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+#reader video {
+  border-radius: 12px;
+  max-width: 100% !important;
+  object-fit: cover;
+}
+
+#reader__dashboard {
+  padding: 10px 8px !important;
+}
+
+#reader__dashboard_section_csr {
+  padding: 8px 12px !important;
+}
+
+#reader__dashboard_section_csr > div {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 12px !important;
+  margin: 6px 0 !important;
+}
+
+#reader button {
+  background: var(--ink, #1c1917) !important;
+  color: var(--paper, #FAF7F2) !important;
+  border: none !important;
+  border-radius: 10px !important;
+  padding: 8px 18px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: opacity 0.2s, transform 0.15s, background-color 0.2s !important;
+  margin: 4px 6px !important;
+}
+
+#reader button:hover {
+  opacity: 0.92 !important;
+  transform: translateY(-1px) !important;
+}
+
+/* Crucial: Respect hidden state applied by html5-qrcode library */
+#reader button[style*="display: none"],
+#reader *[style*="display: none"],
+#reader button[style*="none"] {
+  display: none !important;
+}
+
+/* Specific styling for Camera Start and Stop buttons */
+#reader #html5-qrcode-button-camera-start {
+  background: var(--accent, #ee7e32) !important;
+  color: #fff !important;
+}
+#reader #html5-qrcode-button-camera-start:hover {
+  background: var(--accent-hover, #d66b28) !important;
+}
+
+#reader #html5-qrcode-button-camera-stop {
+  background: #dc2626 !important;
+  color: #fff !important;
+}
+#reader #html5-qrcode-button-camera-stop:hover {
+  background: #b91c1c !important;
+}
+
+#reader #html5-qrcode-button-file-selection {
+  background: var(--surface-3, #e8e2d9) !important;
+  color: var(--ink, #1c1917) !important;
+  border: 1px solid var(--line, #e2ded8) !important;
+}
+
+#reader a {
+  color: var(--accent, #c25e2e) !important;
+  font-size: 13px !important;
+  text-decoration: underline !important;
+  font-weight: 500 !important;
+  display: inline-block !important;
+  margin: 6px 0 !important;
+}
+
+#reader__camera_selection {
+  border: 1px solid var(--line, #e2ded8) !important;
+  border-radius: 8px !important;
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+  background: var(--paper, #FAF7F2) !important;
+  color: var(--ink, #1c1917) !important;
+  margin: 6px auto !important;
+  max-width: 90% !important;
+  display: block !important;
+}
+
+

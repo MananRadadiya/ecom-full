@@ -7,6 +7,7 @@ import ProductCard from '@/components/ui/ProductCard';
 import productService from '@/services/productService';
 import { useCart } from '@/hooks/useCart';
 import { useWishlist } from '@/hooks/useWishlist';
+import useDragScroll from '@/hooks/useDragScroll';
 
 
 export default function ProductSection({
@@ -26,13 +27,14 @@ export default function ProductSection({
   const { addItem, getItemQuantity, updateItemByVariant } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
 
-  const scrollRef = useRef(null);
+  const isRail = layout === 'rail';
+  const { scrollRef } = useDragScroll({ disabled: !isRail });
   const [showLeftScroll, setShowLeftScroll] = useState(false);
   const [showRightScroll, setShowRightScroll] = useState(true);
 
   const scroll = (direction) => {
     if (scrollRef.current) {
-      const scrollAmount = direction === 'left' ? -400 : 400;
+      const scrollAmount = direction === 'left' ? -320 : 320;
       scrollRef.current.scrollBy({ left: scrollAmount, behavior: 'smooth' });
     }
   };
@@ -130,10 +132,8 @@ export default function ProductSection({
     }
   };
 
-  const isRail = layout === 'rail';
-
   const containerCls = isRail
-    ? 'flex gap-3 sm:gap-6 overflow-x-auto no-scrollbar pb-6 pt-2 snap-x snap-mandatory px-4 sm:px-6'
+    ? 'flex gap-3 sm:gap-6 overflow-x-auto no-scrollbar pb-6 pt-2 snap-x snap-proximity px-4 sm:px-6 cursor-grab active:cursor-grabbing select-none'
     : 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-6';
 
   const railStyle = isRail

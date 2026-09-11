@@ -264,8 +264,10 @@ export default function CategoryFormPage() {
               onFilesChange={(files) => { setBannerFiles(files); setIsDirty(true); }} 
               multiple={false}
               label="Drop banner image here"
-              hint="Wide banner — 1200×400px recommended"
-              aspectRatio="16:5"
+              hint="Panoramic category banner — 1600×700px (16:7 ratio) recommended"
+              aspectRatio="16:7"
+              previewType="category"
+              previewContext={{ title: form.name || 'Category Name', subtitle: 'Browse items in this category' }}
             />
           </div>
 

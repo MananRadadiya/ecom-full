@@ -6,19 +6,20 @@ const authorize = require('../../../common/middleware/authorize');
 const validate = require('../../../common/middleware/validate');
 const { ROLES } = require('../../../common/constants');
 const { createCmsPageSchema, updateCmsPageSchema } = require('../validators/cms.validator');
+const audit = require('../../../common/middleware/auditLogger');
 
 const admin = [authenticate, authorize(ROLES.ADMIN)];
 
-// â”€â”€â”€ Public routes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Public routes
 router.get('/public', c.getPublicPages);
 router.get('/public/:slug', c.getPublicBySlug);
 
-// â”€â”€â”€ Admin CRUD â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// Admin CRUD
 router.get('/', ...admin, c.getAll);
 router.get('/:id', ...admin, c.getById);
-router.post('/', ...admin, validate(createCmsPageSchema), c.create);
-router.put('/:id', ...admin, validate(updateCmsPageSchema), c.update);
-router.patch('/:id/toggle', ...admin, c.toggleActive);
-router.delete('/:id', ...admin, c.remove);
+router.post('/', ...admin, validate(createCmsPageSchema), audit('cms', 'create'), c.create);
+router.put('/:id', ...admin, validate(updateCmsPageSchema), audit('cms', 'update'), c.update);
+router.patch('/:id/toggle', ...admin, audit('cms', 'update'), c.toggleActive);
+router.delete('/:id', ...admin, audit('cms', 'delete'), c.remove);
 
 module.exports = router;

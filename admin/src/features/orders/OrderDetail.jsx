@@ -10,6 +10,7 @@ import apiClient from '../../lib/apiClient';
 import toast from 'react-hot-toast';
 import { generateInvoicePdf } from '../../lib/generateInvoicePdf';
 import { useConfirm } from '../../context/ConfirmContext';
+import { usePermissions } from '../../hooks/usePermissions';
 import StatusTimeline from '../../components/ui/StatusTimeline';
 import NoImage from '../../components/ui/NoImage';
 

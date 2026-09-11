@@ -40,6 +40,11 @@ class InventoryRepository {
           [delta, variantId, productId]
         );
       }
+      // Keep parent product stock in sync with sum of variants
+      await (conn || pool).query(
+        'UPDATE products SET stock = (SELECT COALESCE(SUM(stock), 0) FROM product_variants WHERE product_id = ?) WHERE id = ?',
+        [productId, productId]
+      );
       const [rows] = await (conn || pool).query(
         'SELECT stock FROM product_variants WHERE id = ? AND product_id = ?',
         [variantId, productId]

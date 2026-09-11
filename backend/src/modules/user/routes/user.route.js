@@ -4,6 +4,7 @@ const userController = require('../controllers/user.controller');
 const authenticate = require('../../../common/middleware/authenticate');
 const authorizePermission = require('../../../common/middleware/authorizePermission');
 const validate = require('../../../common/middleware/validate');
+const audit = require('../../../common/middleware/auditLogger');
 const { updateProfileSchema, addressSchema, addSavedPaymentSchema } = require('../validators/user.validator');
 const { changePasswordSchema } = require('../../auth/validators/auth.validator');
 
@@ -33,11 +34,11 @@ router.get('/customers', authenticate, authorizePermission('customers', 'read'),
 router.get('/customers/export', authenticate, authorizePermission('customers', 'read'), userController.exportCustomers);
 router.get('/customers/stats', authenticate, authorizePermission('customers', 'read'), userController.getCustomerStats);
 router.get('/customers/:id', authenticate, authorizePermission('customers', 'read'), userController.getCustomerById);
-router.patch('/customers/:id/toggle-active', authenticate, authorizePermission('customers', 'update'), userController.toggleCustomerActive);
-router.patch('/customers/:id/toggle-blocked', authenticate, authorizePermission('customers', 'update'), userController.toggleCustomerBlocked);
+router.patch('/customers/:id/toggle-active', authenticate, authorizePermission('customers', 'update'), audit('customers', 'update'), userController.toggleCustomerActive);
+router.patch('/customers/:id/toggle-blocked', authenticate, authorizePermission('customers', 'update'), audit('customers', 'update'), userController.toggleCustomerBlocked);
 
 // ─── Admin: Delivery Partners (Logistics / Orders RBAC) ──
 router.get('/delivery-partners', authenticate, authorizePermission(['logistics', 'orders'], 'read'), userController.getDeliveryPartners);
-router.post('/delivery-partners', authenticate, authorizePermission('logistics', 'create'), userController.addDeliveryPartner);
+router.post('/delivery-partners', authenticate, authorizePermission('logistics', 'create'), audit('logistics', 'create'), userController.addDeliveryPartner);
 
 module.exports = router;

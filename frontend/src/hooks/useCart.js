@@ -52,152 +52,188 @@ export function CartProvider({ children }) {
   }, [fetchCart, authLoading]);
 
   /**
-   * Add item to cart — requires BOTH productId and variantId
+   * Add item to cart
    */
-  const addItem = async (productId, quantity = 1, variantId = null) => {
-    if (requireAuth('add to cart')) return false;
+  const addItem = async (productId, quantity = 1, variantId = null, options = {}) => {
+    const silent = options?.silent ?? false;
+    if (requireAuth('add to cart')) return { success: false, message: 'Authentication required' };
     try {
       const res = await cartService.addItem(productId, quantity, variantId);
       if (res && res.success === false) {
-        throw new Error(res.message);
+        if (!silent) toast.error(res.message || 'Unable to add item');
+        return { success: false, message: res.message };
       }
-      setCart(res.data);
-      toast.success('Added to cart', { icon: '🛒' });
-      return res;
+      if (res?.data) setCart(res.data);
+      if (!silent) toast.success('Added to cart', { icon: '🛒' });
+      return { success: true, data: res?.data };
     } catch (err) {
-      toast.error(err.message || 'Failed to add item');
-      throw err;
+      if (!silent) toast.error(err.message || 'Failed to add item');
+      return { success: false, message: err.message };
     }
   };
 
   const updateItem = async (itemId, quantity) => {
-    if (requireAuth('update cart')) return false;
+    if (requireAuth('update cart')) return { success: false, message: 'Authentication required' };
     try {
       const res = await cartService.updateItem(itemId, quantity);
       if (res && res.success === false) {
-        throw new Error(res.message);
+        toast.error(res.message || 'Unable to update item');
+        return { success: false, message: res.message };
       }
-      setCart(res.data);
-      return res;
+      if (res?.data) setCart(res.data);
+      return { success: true, data: res?.data };
     } catch (err) {
       toast.error(err.message || 'Failed to update item');
-      throw err;
+      return { success: false, message: err.message };
     }
   };
 
   const removeItem = async (itemId) => {
-    if (requireAuth('remove from cart')) return false;
+    if (requireAuth('remove from cart')) return { success: false, message: 'Authentication required' };
     try {
       const res = await cartService.removeItem(itemId);
-      setCart(res.data);
+      if (res && res.success === false) {
+        toast.error(res.message || 'Unable to remove item');
+        return { success: false, message: res.message };
+      }
+      if (res?.data) setCart(res.data);
       toast.success('Removed from cart');
-      return res;
+      return { success: true, data: res?.data };
     } catch (err) {
       toast.error(err.message || 'Failed to remove item');
-      throw err;
+      return { success: false, message: err.message };
     }
   };
 
   const clearCart = async () => {
-    if (requireAuth('clear cart')) return false;
+    if (requireAuth('clear cart')) return { success: false, message: 'Authentication required' };
     try {
-      await cartService.clearCart();
+      const res = await cartService.clearCart();
       setCart(EMPTY_CART);
       toast.success('Cart cleared');
+      return { success: true };
     } catch (err) {
       toast.error(err.message || 'Failed to clear cart');
-      throw err;
+      return { success: false, message: err.message };
     }
   };
 
   const saveForLater = async (itemId) => {
-    if (requireAuth('save for later')) return false;
+    if (requireAuth('save for later')) return { success: false, message: 'Authentication required' };
     try {
       const res = await cartService.saveForLater(itemId);
-      setCart(res.data);
+      if (res && res.success === false) {
+        toast.error(res.message || 'Unable to save item');
+        return { success: false, message: res.message };
+      }
+      if (res?.data) setCart(res.data);
       toast.success('Saved for later', { icon: '📦' });
-      return res;
+      return { success: true, data: res?.data };
     } catch (err) {
       toast.error(err.message || 'Failed to save for later');
-      throw err;
+      return { success: false, message: err.message };
     }
   };
 
   const moveToCart = async (savedId) => {
-    if (requireAuth('move to cart')) return false;
+    if (requireAuth('move to cart')) return { success: false, message: 'Authentication required' };
     try {
       const res = await cartService.moveToCart(savedId);
-      setCart(res.data);
+      if (res && res.success === false) {
+        toast.error(res.message || 'Unable to move item');
+        return { success: false, message: res.message };
+      }
+      if (res?.data) setCart(res.data);
       toast.success('Moved to cart', { icon: '🛒' });
-      return res;
+      return { success: true, data: res?.data };
     } catch (err) {
       toast.error(err.message || 'Failed to move to cart');
-      throw err;
+      return { success: false, message: err.message };
     }
   };
 
   const removeSaved = async (savedId) => {
-    if (requireAuth('remove saved item')) return false;
+    if (requireAuth('remove saved item')) return { success: false, message: 'Authentication required' };
     try {
       const res = await cartService.removeSaved(savedId);
-      setCart(res.data);
+      if (res && res.success === false) {
+        toast.error(res.message || 'Unable to remove saved item');
+        return { success: false, message: res.message };
+      }
+      if (res?.data) setCart(res.data);
       toast.success('Removed saved item');
-      return res;
+      return { success: true, data: res?.data };
     } catch (err) {
       toast.error(err.message || 'Failed to remove saved item');
-      throw err;
+      return { success: false, message: err.message };
     }
   };
 
   const applyCoupon = async (code) => {
-    if (requireAuth('apply coupon')) return false;
+    if (requireAuth('apply coupon')) return { success: false, message: 'Authentication required' };
     try {
       const res = await cartService.applyCoupon(code);
-      setCart(res.data);
+      if (res && res.success === false) {
+        toast.error(res.message || 'Failed to apply coupon');
+        return { success: false, message: res.message };
+      }
+      if (res?.data) setCart(res.data);
       toast.success('Coupon applied!', { icon: '🏷️' });
-      return res;
+      return { success: true, data: res?.data };
     } catch (err) {
       toast.error(err.message || 'Failed to apply coupon');
-      throw err;
+      return { success: false, message: err.message };
     }
   };
 
   const removeCoupon = async () => {
-    if (requireAuth('remove coupon')) return false;
+    if (requireAuth('remove coupon')) return { success: false, message: 'Authentication required' };
     try {
       const res = await cartService.removeCoupon();
-      setCart(res.data);
+      if (res && res.success === false) {
+        toast.error(res.message || 'Failed to remove coupon');
+        return { success: false, message: res.message };
+      }
+      if (res?.data) setCart(res.data);
       toast.success('Coupon removed');
-      return res;
+      return { success: true, data: res?.data };
     } catch (err) {
       toast.error(err.message || 'Failed to remove coupon');
-      throw err;
+      return { success: false, message: err.message };
     }
   };
 
   const applyOffer = async (offerId) => {
-    if (requireAuth('apply offer')) return false;
+    if (requireAuth('apply offer')) return { success: false, message: 'Authentication required' };
     try {
       const res = await cartService.applyOffer(offerId);
-      setCart(res.data);
+      if (res && res.success === false) {
+        toast.error(res.message || 'Failed to apply offer');
+        return { success: false, message: res.message };
+      }
+      if (res?.data) setCart(res.data);
       toast.success('Offer applied');
-      return res;
+      return { success: true, data: res?.data };
     } catch (err) {
       toast.error(err.message || 'Failed to apply offer');
-      throw err;
+      return { success: false, message: err.message };
     }
   };
 
   const removeOffer = async () => {
-    if (requireAuth('remove offer')) return false;
+    if (requireAuth('remove offer')) return { success: false, message: 'Authentication required' };
     try {
       const res = await cartService.removeOffer();
-      setCart(res.data);
+      if (res && res.success === false) {
+        toast.error(res.message || 'Failed to remove offer');
+        return { success: false, message: res.message };
+      }
+      if (res?.data) setCart(res.data);
       toast.success('Offer removed');
-      return res;
+      return { success: true, data: res?.data };
     } catch (err) {
       toast.error(err.message || 'Failed to remove offer');
-      throw err;
+      return { success: false, message: err.message };
     }
   };
 
@@ -216,12 +252,12 @@ export function CartProvider({ children }) {
 
 
   const updateItemByVariant = async (productId, variantId, quantity) => {
-    if (requireAuth('update cart')) return false;
+    if (requireAuth('update cart')) return { success: false, message: 'Authentication required' };
     try {
       if (quantity <= 0) {
         const item = cart?.items?.find(i => i.variantId === variantId);
         if (item) return await removeItem((item.id || item._id));
-        return;
+        return { success: true };
       }
 
       const item = cart?.items?.find(i => i.variantId === variantId);
@@ -231,7 +267,7 @@ export function CartProvider({ children }) {
         return await addItem(productId, quantity, variantId);
       }
     } catch (err) {
-      throw err;
+      return { success: false, message: err.message };
     }
   };
 

@@ -13,10 +13,12 @@ export default function WishlistPage() {
 
   const handleMoveToCart = async (item) => {
     try {
-      await addCartItem((item.id || item._id), 1);
-      await removeItem((item.id || item._id));
-    } catch (err) {
-      console.error(err);
+      const res = await addCartItem((item.id || item._id), 1);
+      if (res && res.success !== false) {
+        await removeItem((item.id || item._id));
+      }
+    } catch {
+      // Toast already shown
     }
   };
 
@@ -48,7 +50,7 @@ export default function WishlistPage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4 border-t border-line">
         {items.map((item) => {
-          const inStock = item.stock > 0 || item.hasVariants;
+          const inStock = Number(item.stock ?? 0) > 0 || item.hasVariants;
           return (
             <div key={(item.id || item._id)} className="flex gap-4 py-6 border-b border-line">
               <Link href={`/product/${item.slug}`} className="relative w-24 h-24 shrink-0 bg-surface-2 rounded-md overflow-hidden">

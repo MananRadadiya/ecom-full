@@ -52,29 +52,78 @@ class ReviewModel {
 
   async getProductReviews(productId, query = {}) {
     const { page, limit, offset } = resolvePagination(query);
+
+    const conditions = ['r.product_id = ?', "r.status = 'approved'"];
+    const values = [productId];
+
+    if (query.rating && Number(query.rating) >= 1 && Number(query.rating) <= 5) {
+      conditions.push('r.rating = ?');
+      values.push(Number(query.rating));
+    }
+
+    let orderBy = 'r.created_at DESC';
+    if (query.sort === 'highest') {
+      orderBy = 'r.rating DESC, r.created_at DESC';
+    } else if (query.sort === 'lowest') {
+      orderBy = 'r.rating ASC, r.created_at DESC';
+    }
+
+    const where = `WHERE ${conditions.join(' AND ')}`;
+
     const [rows] = await pool.query(
-      `SELECT r.*, u.name AS user_name, u.avatar AS user_avatar
+      `SELECT r.*, u.name AS user_name, NULL AS user_avatar
        FROM reviews r
        LEFT JOIN users u ON r.user_id = u.id
-       WHERE r.product_id = ? AND r.status = 'approved'
-       ORDER BY r.created_at DESC LIMIT ? OFFSET ?`,
-      [productId, limit, offset]
+       ${where}
+       ORDER BY ${orderBy} LIMIT ? OFFSET ?`,
+      [...values, limit, offset]
     );
+
     const [[{ total }]] = await pool.query(
-      `SELECT COUNT(*) as total FROM reviews WHERE product_id = ? AND status = 'approved'`, [productId]
+      `SELECT COUNT(*) as total FROM reviews r ${where}`,
+      values
     );
+
     await this._attachImages(rows);
     const shaped = rows.map(r => this._shape(r));
 
-    // Rating breakdown
+    // Rating breakdown across all approved reviews for this product
     const [breakdown] = await pool.query(
       `SELECT rating, COUNT(*) as count FROM reviews WHERE product_id = ? AND status = 'approved' GROUP BY rating ORDER BY rating DESC`,
       [productId]
     );
+
+    const breakdownMap = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    breakdown.forEach(b => {
+      breakdownMap[b.rating] = Number(b.count);
+    });
+
     return {
       reviews: shaped,
       meta: buildPaginationMeta(total, page, limit),
-      ratingBreakdown: breakdown.map(b => ({ _id: b.rating, count: Number(b.count) })),
+      ratingBreakdown: [5, 4, 3, 2, 1].map(star => ({ _id: star, rating: star, count: breakdownMap[star] || 0 })),
+    };
+  }
+
+  async getReviewStats() {
+    const [rows] = await pool.query(`
+      SELECT
+        COUNT(*) AS total,
+        COALESCE(SUM(status = 'pending'), 0) AS pending,
+        COALESCE(SUM(status = 'approved'), 0) AS approved,
+        COALESCE(SUM(status = 'rejected'), 0) AS rejected,
+        COALESCE(ROUND(AVG(CASE WHEN status = 'approved' THEN rating ELSE NULL END), 1), 0.0) AS avgRating,
+        COALESCE(ROUND((SUM(status = 'approved') / NULLIF(COUNT(*), 0)) * 100), 0) AS approvedPercent
+      FROM reviews
+    `);
+    const r = rows[0] || {};
+    return {
+      total: Number(r.total) || 0,
+      pending: Number(r.pending) || 0,
+      approved: Number(r.approved) || 0,
+      rejected: Number(r.rejected) || 0,
+      avgRating: (Number(r.avgRating) || 0).toFixed(1),
+      approvedPercent: Number(r.approvedPercent) || 0,
     };
   }
 
@@ -84,6 +133,11 @@ class ReviewModel {
     const values = [];
     if (query.status) { conditions.push('r.status = ?'); values.push(query.status); }
     if (query.productId) { conditions.push('r.product_id = ?'); values.push(query.productId); }
+    if (query.search && query.search.trim()) {
+      conditions.push('(u.name LIKE ? OR p.name LIKE ? OR r.comment LIKE ? OR r.title LIKE ?)');
+      const s = `%${query.search.trim()}%`;
+      values.push(s, s, s, s);
+    }
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
     const [rows] = await pool.query(
@@ -99,7 +153,15 @@ class ReviewModel {
       `SELECT COUNT(*) as total FROM reviews r ${where}`, values
     );
     await this._attachImages(rows);
-    return { reviews: rows.map(r => this._shape(r)), meta: buildPaginationMeta(total, page, limit) };
+    const stats = await this.getReviewStats();
+
+    return {
+      reviews: rows.map(r => this._shape(r)),
+      meta: {
+        ...buildPaginationMeta(total, page, limit),
+        stats,
+      },
+    };
   }
 
   async findById(id) {

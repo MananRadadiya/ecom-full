@@ -18,7 +18,7 @@ const csrfProtection = (req, res, next) => {
   }
 
   const origin = req.headers.origin || req.headers.referer;
-  
+
   if (!origin) {
     return next(ApiError.forbidden('Missing Origin/Referer header for CSRF protection'));
   }
@@ -30,8 +30,14 @@ const csrfProtection = (req, res, next) => {
     return next(ApiError.forbidden('Invalid Origin/Referer format'));
   }
 
+  const LOCAL_ORIGIN_REGEX = /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/;
+
+  if (env.NODE_ENV === 'development' && LOCAL_ORIGIN_REGEX.test(originURL.origin)) {
+    return next();
+  }
+
   const allowedOrigins = env.CORS_ORIGINS.split(',').map((o) => o.trim());
-  
+
   const isAllowed = allowedOrigins.some(allowed => {
     try {
       return originURL.origin === new URL(allowed).origin;

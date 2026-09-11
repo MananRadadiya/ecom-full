@@ -184,7 +184,7 @@ class OrderService {
         await conn.query('INSERT INTO promotion_usage (promotion_id, user_id, order_id) VALUES (?, ?, ?)', [cart.summary.appliedCoupon.id, userId, order.id]);
       }
 
-      // Clear cart inside transaction (financial integrity)
+      // Clear cart inside transaction (items are now locked in the order)
       const [cartRows] = await conn.query('SELECT id FROM carts WHERE user_id = ? FOR UPDATE', [userId]);
       if (cartRows.length > 0) {
         await conn.query('DELETE FROM cart_items WHERE cart_id = ? AND is_saved_for_later = 0', [cartRows[0].id]);
@@ -193,13 +193,11 @@ class OrderService {
 
       await conn.commit();
 
-      // Send email (fire-and-forget)
-      if (userEmail) {
-        emailService.sendOrderConfirmation(userEmail, order).catch(() => {});
-      }
-
-      // Auto-confirm COD orders
+      // Auto-confirm COD orders; for online, confirmation happens after payment
       if (paymentMethod === 'cod') {
+        if (userEmail) {
+          emailService.sendOrderConfirmation(userEmail, order).catch(() => {});
+        }
         return this.updateStatus(order.id, 'confirmed', null, 'Order confirmed (COD)');
       }
 
@@ -300,7 +298,7 @@ class OrderService {
       throw ApiError.conflict('This payment has already been processed');
     }
 
-    // 7. Atomic update: payment + order status in a transaction
+    // 7. Atomic update: payment + order status + clear cart in a transaction
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
@@ -329,7 +327,70 @@ class OrderService {
       conn.release();
     }
 
+    // Send order confirmation email (fire-and-forget)
+    const [userRows] = await pool.query('SELECT email FROM users WHERE id = ?', [userId]);
+    const userEmail = userRows[0]?.email;
+    if (userEmail) {
+      const confirmedOrder = await orderModel.findById(orderId);
+      emailService.sendOrderConfirmation(userEmail, confirmedOrder).catch(() => {});
+    }
+
     return orderModel.findById(orderId);
+  }
+
+  // ─── Switch payment method to COD ───────────────
+  async switchPaymentToCOD(orderId, userId) {
+    const order = await orderModel.findByIdForUser(orderId, userId);
+    if (!order) throw ApiError.notFound('Order not found');
+
+    if (order.paymentStatus === 'paid') {
+      throw ApiError.badRequest('This order is already paid');
+    }
+    if (order.status === 'cancelled') {
+      throw ApiError.badRequest('This order has been cancelled');
+    }
+    if (order.paymentMethod === 'cod') {
+      return order; // Already COD
+    }
+
+    // Check 24-hour deadline
+    const createdAt = new Date(order.createdAt);
+    const deadline = new Date(createdAt.getTime() + 24 * 60 * 60 * 1000);
+    if (new Date() > deadline) {
+      // Auto-cancel expired order
+      await this.cancelOrder(orderId, userId, 'Payment not received within 24 hours');
+      throw ApiError.badRequest('This order has expired. Payment was not received within 24 hours.');
+    }
+
+    await orderModel.update(orderId, { payment_method: 'cod', payment_status: 'pending' });
+    await orderModel.addTimeline(orderId, 'confirmed', 'Payment method switched to Cash on Delivery');
+
+    // Confirm the order (same as COD flow)
+    return this.updateStatus(orderId, 'confirmed', null, 'Order confirmed (COD)');
+  }
+
+  // ─── Cancel expired unpaid orders ───────────────
+  async cancelExpiredOrders() {
+    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const [rows] = await pool.query(
+      `SELECT id, user_id FROM orders 
+       WHERE payment_method = 'online' 
+       AND payment_status = 'pending' 
+       AND status = 'pending'
+       AND created_at < ?`,
+      [cutoff]
+    );
+
+    let cancelled = 0;
+    for (const row of rows) {
+      try {
+        await this.cancelOrder(row.id, row.user_id, 'Payment not received within 24 hours', false);
+        cancelled++;
+      } catch (err) {
+        console.error(`Failed to auto-cancel order ${row.id}:`, err.message);
+      }
+    }
+    return { cancelled };
   }
 
   // ─── Get user orders ─────────────────────────────
@@ -366,8 +427,18 @@ class OrderService {
       page, limit,
       status: query.status,
       paymentStatus: query.paymentStatus,
+      paymentMethod: query.paymentMethod,
+      deliveryAgent: query.deliveryAgent,
       userId: query.userId,
       search: query.search,
+      dateFrom: query.dateFrom,
+      dateTo: query.dateTo,
+      minTotal: query.minTotal,
+      maxTotal: query.maxTotal,
+      customer: query.customer,
+      itemCount: query.itemCount,
+      couponCode: query.couponCode,
+      slotLabel: query.slotLabel,
     });
     return { orders, meta: buildPaginationMeta(total, page, limit) };
   }

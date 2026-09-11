@@ -33,9 +33,16 @@ const toggleActive = asyncHandler(async (req, res) => {
 });
 
 const validateCoupon = asyncHandler(async (req, res) => {
-  const { code, subtotal } = req.body;
-  const result = await couponService.validate(code, req.user._id, subtotal);
-  ApiResponse.ok(result, 'Coupon is valid').send(res);
+  try {
+    const { code, subtotal } = req.body;
+    const result = await couponService.validate(code, req.user._id, subtotal);
+    ApiResponse.ok(result, 'Coupon is valid').send(res);
+  } catch (error) {
+    if (error.statusCode === 400 || error.statusCode === 404) {
+      return res.status(200).json({ success: false, message: error.message || 'Invalid coupon code' });
+    }
+    throw error;
+  }
 });
 
 module.exports = { getAll, getById, create, update, remove, toggleActive, validateCoupon };

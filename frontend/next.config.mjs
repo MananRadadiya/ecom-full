@@ -4,7 +4,15 @@ const nextConfig = {
   // Allow dev server access from local network devices (mobile, tablets, etc.)
   allowedDevOrigins: [
     'localhost',
+    'localhost:3000',
+    '127.0.0.1',
+    '127.0.0.1:3000',
+    '192.168.1.11',
+    '192.168.1.11:3000',
     '192.168.1.12',
+    '192.168.1.12:3000',
+    '192.168.1.14',
+    '192.168.1.14:3000',
   ],
   // Disable automatic link prefetching globally to prevent GET request spam
   // in development from carousels and auto-scrolling sliders.

@@ -17,7 +17,7 @@ export default function OrderReview({ checkoutData, cart, onBack, onPlaceOrder, 
       apiClient.get('/users/addresses').then(res => {
         const found = res.data?.find(a => a.id === checkoutData.addressId);
         setAddress(found || null);
-      }).catch(err => console.error(err));
+      }).catch(() => {});
     }
   }, [checkoutData.addressId]);
   

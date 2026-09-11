@@ -1,6 +1,7 @@
 const { z } = require('zod');
 
 const objectId = z.coerce.number().int().positive('Invalid id');
+const targetId = z.union([z.coerce.number().int().positive(), z.string().min(1)]);
 const isoDate = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Invalid date');
 
 const OFFER_TYPE_VALUES = [
@@ -18,17 +19,23 @@ const baseSchema = z.object({
   maxDiscount: z.coerce.number().min(0).optional().nullable(),
   minPurchase: z.coerce.number().min(0).optional().default(0),
 
-  applicableProducts: z.array(objectId).optional().default([]),
-  applicableCategories: z.array(objectId).optional().default([]),
-  applicableBrands: z.array(objectId).optional().default([]),
+  applicableProducts: z.array(targetId).optional().default([]),
+  applicableCategories: z.array(targetId).optional().default([]),
+  applicableBrands: z.array(targetId).optional().default([]),
 
   buyQuantity: z.coerce.number().int().min(1).optional().nullable(),
   getQuantity: z.coerce.number().int().min(1).optional().nullable(),
 
-  bundleProducts: z.array(z.object({
-    product: objectId,
-    quantity: z.coerce.number().int().min(1),
-  })).optional().default([]),
+  bundleProducts: z.array(
+    z.union([
+      targetId,
+      z.object({
+        product: targetId.optional(),
+        productId: targetId.optional(),
+        quantity: z.coerce.number().int().min(1).optional().default(1),
+      })
+    ])
+  ).optional().default([]),
 
   startDate: isoDate,
   endDate: isoDate,
